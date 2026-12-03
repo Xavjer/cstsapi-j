@@ -1,5 +1,10 @@
 package esa.egos.proxy.del;
 
+import java.io.IOException;
+
+import com.beanit.jasn1.ber.ReverseByteArrayOutputStream;
+import com.beanit.jasn1.ber.types.BerType;
+
 import esa.egos.csts.api.exceptions.ApiException;
 import esa.egos.csts.api.oids.ObjectIdentifier;
 import esa.egos.csts.api.operations.IBind;
@@ -19,6 +24,35 @@ import esa.egos.csts.api.types.SfwVersion;
 import esa.egos.proxy.xml.FrameworkConfig;
 
 public class AssocTranslator {
+
+	/**
+	 * Encodes a BIND return without a service instance. The communication
+	 * server needs it for the BIND invocations it rejects itself (no such
+	 * service instance, already bound); the translator of the association proxy
+	 * has no service instance and refused to encode them (C2). The framework
+	 * version is the one of the decoded invocation.
+	 */
+	public static byte[] encodeBindReturn(IBind bind) throws IOException {
+		BerType bindReturn = bind.encodeBindReturn();
+		if (bindReturn instanceof b1.ccsds.csts.association.control.types.BindReturn) {
+			b1.ccsds.csts.association.control.types.AssociationPdu pdu = new b1.ccsds.csts.association.control.types.AssociationPdu();
+			pdu.setBindReturn((b1.ccsds.csts.association.control.types.BindReturn) bindReturn);
+			return encode(pdu);
+		}
+		if (bindReturn instanceof b2.ccsds.csts.association.control.types.BindReturn) {
+			b2.ccsds.csts.association.control.types.AssociationPdu pdu = new b2.ccsds.csts.association.control.types.AssociationPdu();
+			pdu.setBindReturn((b2.ccsds.csts.association.control.types.BindReturn) bindReturn);
+			return encode(pdu);
+		}
+		throw new IOException("BIND return of unknown framework version: " + bindReturn);
+	}
+
+	private static byte[] encode(BerType pdu) throws IOException {
+		try (ReverseByteArrayOutputStream out = new ReverseByteArrayOutputStream(10, true)) {
+			pdu.encode(out);
+			return out.getArray();
+		}
+	}
 
 	public static IOperation decodeBindInvocation(FrameworkConfig frameworkConfig, b1.ccsds.csts.pdus.CstsFrameworkPdu pdu) throws ApiException {
 

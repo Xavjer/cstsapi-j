@@ -37,7 +37,7 @@ public class EE_APIPX_Link
 
     protected IEE_APIPX_LoggerAdapter ieeAPIPXLoggerAdapter;
 
-    protected EE_APIPX_AssocPxy eeAPIPXAssocPxy;
+    protected volatile EE_APIPX_AssocPxy eeAPIPXAssocPxy;
 
     protected EE_APIPX_BinderPxy eeAPIPXBinderPxy;
 
@@ -106,9 +106,39 @@ public class EE_APIPX_Link
     /**
      * Sets the AssocPxy associated with the link object.
      */
-    public void setAssocPxy(EE_APIPX_AssocPxy pAssocPxy)
+    public synchronized void setAssocPxy(EE_APIPX_AssocPxy pAssocPxy)
     {
         this.eeAPIPXAssocPxy = pAssocPxy;
+    }
+
+    /**
+     * Gives the link to the association proxy of a new association, unless an
+     * association still uses it (C1: test and set must be one step, two BIND
+     * invocations for the same service instance may arrive at the same time).
+     *
+     * @return true if the link now belongs to the given association proxy
+     */
+    public synchronized boolean claimAssocPxy(EE_APIPX_AssocPxy pAssocPxy)
+    {
+        if (this.eeAPIPXAssocPxy != null)
+        {
+            return false;
+        }
+        this.eeAPIPXAssocPxy = pAssocPxy;
+        return true;
+    }
+
+    /**
+     * Frees the link for the next association if the given association proxy
+     * still holds it. An association proxy that releases late never frees the
+     * link of an association that started after it (C1).
+     */
+    public synchronized void releaseAssocPxy(EE_APIPX_AssocPxy pAssocPxy)
+    {
+        if (this.eeAPIPXAssocPxy == pAssocPxy)
+        {
+            this.eeAPIPXAssocPxy = null;
+        }
     }
 
     /**
@@ -320,9 +350,10 @@ public class EE_APIPX_Link
             if (this.inComServer)
             {
                 // must be sent to the AssocPxy
-                if (this.eeAPIPXAssocPxy != null)
+                EE_APIPX_AssocPxy assocPxy = this.eeAPIPXAssocPxy;
+                if (assocPxy != null)
                 {
-                    this.eeAPIPXAssocPxy.takeData(data, dataType, this, lastPdu);
+                    assocPxy.takeData(data, dataType, this, lastPdu);
                 }
             }
             else
@@ -340,9 +371,10 @@ public class EE_APIPX_Link
             if (this.inComServer)
             {
                 this.eeAPIPXLoggerPxy.takeData(data, dataType, this, lastPdu);
-                if (this.eeAPIPXAssocPxy != null)
+                EE_APIPX_AssocPxy assocPxy = this.eeAPIPXAssocPxy;
+                if (assocPxy != null)
                 {
-                    this.eeAPIPXAssocPxy.takeData(data, dataType, this, lastPdu);
+                    assocPxy.takeData(data, dataType, this, lastPdu);
                 }
             }
             break;
@@ -498,10 +530,11 @@ public class EE_APIPX_Link
         {
             // notification first at the assoc pxy --> can send PEER Abort
             // before it is deleted by the binder !
-            if (this.eeAPIPXAssocPxy != null)
+            EE_APIPX_AssocPxy assocPxy = this.eeAPIPXAssocPxy;
+            if (assocPxy != null)
             {
-                this.eeAPIPXAssocPxy.ipcClosed(this);
-                this.eeAPIPXAssocPxy = null;
+                assocPxy.ipcClosed(this);
+                releaseAssocPxy(assocPxy);
             }
 
             // binder adapter before the logger proxy.

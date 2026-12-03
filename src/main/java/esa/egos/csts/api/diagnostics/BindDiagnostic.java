@@ -1,5 +1,11 @@
 package esa.egos.csts.api.diagnostics;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+
+import com.beanit.jasn1.ber.ReverseByteArrayOutputStream;
+
 import b1.ccsds.csts.association.control.types.AssocBindDiagnosticExt;
 import b1.ccsds.csts.common.types.AdditionalText;
 import esa.egos.csts.api.extensions.EmbeddedData;
@@ -67,7 +73,14 @@ public enum BindDiagnostic {
 			break;
 		}
 
-		return EmbeddedData.of(OIDs.acBindDiagExt, assocBindDiagnosticExt.code);
+		// C3: the extension was handed over without being encoded (null data),
+		// a negative BIND return could not be encoded
+		try (ReverseByteArrayOutputStream os = new ReverseByteArrayOutputStream(128, true)) {
+			assocBindDiagnosticExt.encode(os);
+			return EmbeddedData.of(OIDs.acBindDiagExt, os.getArray());
+		} catch (IOException e) {
+			throw new UncheckedIOException("Cannot encode the BIND diagnostic " + this, e);
+		}
 
 	}
 
@@ -81,7 +94,13 @@ public enum BindDiagnostic {
 	 */
 	public static BindDiagnostic decode(EmbeddedData embeddedData) {
 
-		AssocBindDiagnosticExt assocBindDiagnosticExt = new AssocBindDiagnosticExt(embeddedData.getData());
+		// C3: the extension was never decoded, every diagnostic came out as INVALID
+		AssocBindDiagnosticExt assocBindDiagnosticExt = new AssocBindDiagnosticExt();
+		try (ByteArrayInputStream is = new ByteArrayInputStream(embeddedData.getData())) {
+			assocBindDiagnosticExt.decode(is);
+		} catch (IOException e) {
+			return INVALID;
+		}
 
 		if (assocBindDiagnosticExt.getAccessDenied() != null) {
 			return ACCESS_DENIED;
@@ -97,6 +116,8 @@ public enum BindDiagnostic {
 			return SERVICE_INSTANCE_NOT_ACCESSIBLE_TO_THIS_INITIATOR;
 		} else if (assocBindDiagnosticExt.getVersionNotSupported() != null) {
 			return VERSION_NOT_SUPPORTED;
+		} else if (assocBindDiagnosticExt.getServiceTypeNotSupported() != null) {
+			return SERVICE_TYPE_NOT_SUPPORTED;
 		} else {
 			return INVALID;
 		}

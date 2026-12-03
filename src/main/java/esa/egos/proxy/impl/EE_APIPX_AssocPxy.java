@@ -20,6 +20,7 @@ import esa.egos.csts.api.operations.IOperation;
 import esa.egos.csts.api.serviceinstance.IServiceInstanceIdentifier;
 import esa.egos.csts.api.util.ICredentials;
 import esa.egos.proxy.del.ITranslator;
+import esa.egos.proxy.del.AssocTranslator;
 import esa.egos.proxy.del.PDUTranslator;
 import esa.egos.proxy.enums.AlarmLevel;
 import esa.egos.proxy.enums.Component;
@@ -63,7 +64,7 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
     /**
      * Set when the Channel object has complete.
      */
-    private boolean channelComplete;
+    private volatile boolean channelComplete;
 
     /**
      * Indicates if it is a normal close of the IPC link or not.
@@ -75,7 +76,7 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
      */
     private final ProxyConfig config;
 
-    private EE_APIPX_Link eeAPIPXLink;
+    private volatile EE_APIPX_Link eeAPIPXLink;
 
     private WritingThread writingTh;
     
@@ -125,6 +126,13 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
             {
                 LOG.finest("Received SLE PDU to forward to the responding channel, lastPdu=" + lastPdu);
             }
+            if (lastPdu)
+            {
+                // C1: the association ends with this PDU (UNBIND return or
+                // negative BIND return). The service instance is free before the
+                // PDU leaves, a BIND the peer sends after it never finds it taken.
+                releaseLink();
+            }
             this.ieeChannelInitiate.sendSLEPDU(data, lastPdu);
             if (lastPdu)
             {
@@ -138,16 +146,19 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
             {
                 LOG.finest(mess.toString());
             }
+            releaseLink(); // C1
             this.ieeChannelInitiate.sendPeerAbort(mess.getDiagnostic());
             releaseChannel();
         }
         else if (dataType == MessId.mid_Disconnect.getCode())
         {
+            releaseLink(); // C1
             this.ieeChannelInitiate.sendDisconnect();
             releaseChannel();
         }
         else if (dataType == MessId.mid_Reset.getCode())
         {
+            releaseLink(); // C1
             this.ieeChannelInitiate.sendReset();
             releaseChannel();
         }
@@ -178,12 +189,8 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
         }
 
         this.linkClosed = true;
-        if (this.eeAPIPXLink != null)
-        {
-            this.eeAPIPXLink = null;
-        }
-
         terminateThread();
+        this.eeAPIPXLink = null;
     }
 
     /**
@@ -291,7 +298,9 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
             
             IBind pBind = (IBind) pOperation;
 
-            if (processBind(pBind, diag, authOk) == null)
+            // C2: keep the reason, the negative return carries it
+            diag = processBind(pBind, diag, authOk);
+            if (diag == null)
             {
                 dataType = MessId.mid_BindPdu.getCode();
                 doSend = true;
@@ -525,9 +534,13 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
      */
     public void threadMain()
     {
-        waitForWrite(this.eeAPIPXLink);
+        EE_APIPX_Link link = this.eeAPIPXLink;
+        if (link != null)
+        {
+            waitForWrite(link);
+        }
 
-        if (this.channelComplete || this.eeAPIPXLink == null || this.eeAPIPXLink.isClosed())
+        if (this.channelComplete || link == null || link.isClosed())
         {
             this.writingTh.terminate();
         }
@@ -550,28 +563,40 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
         {
             LOG.finest("Releasing channel on the association proxy");
         }
-        this.channelComplete = true;
+        releaseLink();
+        // closing the TML channel waits until the peer has closed the
+        // connection, the service instance is already free (C1)
         this.ieeChannelInitiate.dispose();
-        // release the reference to the link
-        if (this.eeAPIPXLink != null)
-        {
-            // don't set linkClosed otherwise the last pdu is not transmitted
-            // over the link !!        	
-        	// #hd# despite what is written above - if the link is not closed, the WritingThread never completes!
-        	// #hd# the EE_APIPX_LinkAdapter#waitForWrite does not return if the link is not closed
-        	this.linkClosed = true;
-        	
-            this.eeAPIPXLink.setAssocPxy(null);
-            this.eeAPIPXLink = null;
-        }
-
-        terminateThread();
 
         // release the reference from the binder
         EE_APIPX_Binder pBinder = EE_APIPX_Binder.getInstance();
         if (pBinder != null)
         {
             pBinder.cleanAssoc(this);
+        }
+    }
+
+    /**
+     * Ends the use of the service instance's link by this association (C1).
+     * The writing thread ends, messages for the API queued before still go
+     * out, then the link is free for the next BIND. Before, the link was
+     * freed only after the TML channel was torn down, which waits for the peer
+     * to close the connection and for the sending thread of the channel (up to
+     * 100 ms): a user binding again right after the UNBIND return got a
+     * rejection 'already bound' (seen as protocol abort, see C2).
+     */
+    private void releaseLink()
+    {
+        this.channelComplete = true;
+        this.linkClosed = true;
+        terminateThread();
+
+        EE_APIPX_Link link = this.eeAPIPXLink;
+        if (link != null)
+        {
+            flushPendingData(link);
+            link.releaseAssocPxy(this);
+            this.eeAPIPXLink = null;
         }
     }
 
@@ -607,7 +632,7 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
             // perform control and authentication
             checkBind(bindop, diag, authOk);
         }
-        else if (pLink != null && pLink.getAssocPxy() != null)
+        else if (!pLink.claimAssocPxy(this))
         {
             // the link is already used by another assocpxy
             // --> must be a second bind for the same sii
@@ -621,20 +646,14 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
         {
             // the service instance is registered --> forward the pdu to the
             // association
-            if (this.eeAPIPXLink == null)
-            {
-                this.eeAPIPXLink = pLink;
-                pLink.setAssocPxy(this);
+            this.eeAPIPXLink = pLink;
 
-                // create the writing thread after setting of the link
-                this.threadRunning = true;
-                this.writingTh = new WritingThread();
-                this.writingTh.start();
-                
-//                this.serviceInstance = pLink.getChannelPxy().
-                
-                res = true;
-            }
+            // create the writing thread after setting of the link
+            this.threadRunning = true;
+            this.writingTh = new WritingThread();
+            this.writingTh.start();
+
+            res = true;
         }
 
         if (!res)
@@ -768,6 +787,16 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
             }
         }
 
+        if (!authOk || tempBind == BindDiagnostic.ACCESS_DENIED)
+        {
+            return BindDiagnostic.ACCESS_DENIED;
+        }
+
+        // C2: the initiator is authenticated. A BIND rejected for a reason found
+        // before (already bound, no such service instance) gets a negative
+        // return with that diagnostic. Before, the flag stayed false for these
+        // and the proxy reset the connection as for a failed authentication.
+        auth_ok.setReference(Boolean.TRUE);
         if (tempBind != null)
         {
             return tempBind;
@@ -818,7 +847,6 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
         	return BindDiagnostic.VERSION_NOT_SUPPORTED;
         }
 
-        auth_ok.setReference(authOk);
         return tempBind;
     }
 
@@ -830,6 +858,7 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
         byte[] bindReturnPdu = null;
 
         // fill and send a bind return operation
+        pBind.setNegativeResult();
         pBind.setBindDiagnostic(diag);
         pBind.setResponderIdentifier(this.config.getLocalId());
 
@@ -849,17 +878,14 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
             // encode and send the pdu immediately
             try
             {
-                bindReturnPdu = translator.encode(pBind, false);
+                // C2: the translator needs a service instance, the proxy has none
+                bindReturnPdu = AssocTranslator.encodeBindReturn(pBind);
                 dumpPdu(bindReturnPdu);
                 this.ieeChannelInitiate.sendSLEPDU(bindReturnPdu, true);
             }
-            catch (ApiException e)
-            {
-                LOG.log(Level.FINE, "ApiException ", e);
-            }
             catch (IOException e)
             {
-                LOG.log(Level.FINE, "IOException ", e);
+                LOG.log(Level.SEVERE, "Cannot send the negative BIND return " + diag + ": " + e, e);
             }
         }
     }
@@ -944,7 +970,7 @@ public class EE_APIPX_AssocPxy extends EE_APIPX_LinkAdapter implements IChannelI
 
     private class WritingThread extends Thread
     {
-        private boolean isRunning = true;
+        private volatile boolean isRunning = true;
 
 
         @Override

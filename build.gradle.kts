@@ -60,13 +60,6 @@ tasks.register("resolveDependencies") {
     }
 }
 
-// TEMPORARY (to be removed): for a local analysis of the failing tests
-tasks.register("printTestRuntimeClasspath") {
-    val cp = configurations.testRuntimeClasspath.get().incoming.files
-    inputs.files(cp)
-    doLast { println(cp.files.joinToString(":")) }
-}
-
 tasks.withType<JavaCompile>().configureEach {
     options.release = 25
     options.encoding = "UTF-8"

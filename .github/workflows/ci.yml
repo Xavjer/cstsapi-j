@@ -73,14 +73,6 @@ jobs:
               | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
-      # TEMPORARY (to be removed): the test runtime class path for a local analysis of the failing tests
-      - name: Test class path
-        if: always()
-        run: |
-          ./gradlew -q printTestRuntimeClasspath > "$RUNNER_TEMP/cp.txt"
-          tar -czf "$RUNNER_TEMP/cp.tgz" $(cat "$RUNNER_TEMP/cp.txt" | tr ':' ' ')
-          base64 -w 3000 "$RUNNER_TEMP/cp.tgz" | awk '{ print "@@CP " NR " " $0 }'
-
       - name: Bundle manifest
         if: success()
         run: unzip -p build/libs/csts.api-*[0-9].jar META-INF/MANIFEST.MF

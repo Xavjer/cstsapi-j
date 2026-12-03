@@ -26,3 +26,22 @@ Fork of esa/cstsapi-j 2.0.13 (commit b0d3fe2), built for Java 25 as the base of 
   `bin/csts.api-1.0.1.jar` and the Eclipse launch files of the jASN1 compiler.
 - CI on every push (build, tests, generated code, checksums). Releases are GitHub releases with
   the jar, the sources jar and the POM (workflow `release`).
+
+Fixes (the first CI runs failed one to eight tests per run, different ones each time):
+
+- C1, rebind race in the communication server: the association proxy freed the service
+  instance's link only after the TML channel was torn down, which waits for the peer to close
+  the connection and for the idle sending thread of the channel (up to 100 ms). A user binding
+  again right after the UNBIND return or a PEER-ABORT could find the instance still taken and
+  got 'already bound' (seen as protocol abort, see C2). The link is now free before the final
+  PDU leaves; messages for the API queued before still go out first. Claiming the link is one
+  step, two BINDs for the same instance can no longer both take it.
+- C2, BIND rejected by the communication server (already bound, no such service instance): the
+  authentication flag was never set for these, so the proxy reset the connection as for a
+  failed authentication; the reason was not passed on and the proxy's translator could not
+  encode a BIND return without a service instance. The user now gets a negative BIND return
+  with the diagnostic, in the name of the communication server (its `local_id`).
+- C3, BIND diagnostic: the extension was handed over without being encoded (a negative BIND
+  return could not be encoded at all, also not by the API) and never decoded (every diagnostic
+  came out as INVALID, 'service type not supported' was missing).
+- Tests: `RebindTest` (C1, C2 for frameworks B1 and B2), `BindDiagnosticTest` (C3).

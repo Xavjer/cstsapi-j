@@ -34,7 +34,7 @@ public abstract class EE_APIPX_LinkAdapter
     /**
      * Indicates is the link is closed.
      */
-    protected boolean linkClosed;
+    protected volatile boolean linkClosed;
 
     private final CondVar condVar;
 
@@ -228,6 +228,20 @@ public abstract class EE_APIPX_LinkAdapter
         catch (InterruptedException e)
         {
             LOG.log(Level.FINE, "InterruptedException ", e);
+        }
+    }
+
+    /**
+     * Transmits what is still queued for the link, without waiting for more.
+     * Called after the writing thread has ended, so that closing a link never
+     * drops messages queued before (C1).
+     */
+    protected void flushPendingData(EE_APIPX_Link link)
+    {
+        TransmittableUnit dataToSend;
+        while ((dataToSend = this.listRcvData.poll()) != null)
+        {
+            dataToSend.transmit(link);
         }
     }
 
