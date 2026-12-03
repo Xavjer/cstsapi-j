@@ -77,6 +77,14 @@ jobs:
         if: success()
         run: unzip -p build/libs/csts.api-*[0-9].jar META-INF/MANIFEST.MF
 
+      # the output of the failed test classes (the report artifact is not always at hand)
+      - name: Failed tests
+        if: failure()
+        run: |
+          for f in $(grep -l '<failure\|<error' build/test-results/test/*.xml 2>/dev/null); do
+            echo "== $f"; head -c 200000 "$f"
+          done
+
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@v6
