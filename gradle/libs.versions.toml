@@ -1,0 +1,22 @@
+# Every version the build uses, pinned; gradle/verification-metadata.xml has their checksums.
+[versions]
+jasn1 = "1.11.3"
+commons-lang3 = "3.22.0"
+# JAXB 2.3 (javax.xml.bind), which the JDK no longer has; 3.x and later moved to jakarta.xml.bind
+jaxb-api = "2.3.3"
+jaxb-impl = "2.3.9"
+osgi-core = "8.0.0"
+junit = "4.13.2"
+bnd = "7.4.0"
+
+[libraries]
+jasn1 = { module = "com.beanit:jasn1", version.ref = "jasn1" }
+jasn1-compiler = { module = "com.beanit:jasn1-compiler", version.ref = "jasn1" }
+commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
+jaxb-api = { module = "jakarta.xml.bind:jakarta.xml.bind-api", version.ref = "jaxb-api" }
+jaxb-impl = { module = "com.sun.xml.bind:jaxb-impl", version.ref = "jaxb-impl" }
+osgi-core = { module = "org.osgi:osgi.core", version.ref = "osgi-core" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+bnd = { id = "biz.aQute.bnd.builder", version.ref = "bnd" }

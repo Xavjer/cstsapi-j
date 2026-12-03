@@ -1,3 +1,11 @@
+This is a fork of ESA's CSTS API (https://github.com/esa/cstsapi-j), built with Gradle for Java 25
+as the base of the CSTS work of Xavjer/sleapi-j; see CHANGELOG.md. Releases of the fork are
+versioned <version>-xavjer.<n> and published as GitHub releases (jar, sources, POM; workflow
+`release`).
+
+Build: ./gradlew build (JDK 25). The jASN1 classes in src-gen are checked against the ASN.1
+modules; ./gradlew updateGeneratedAsn1 regenerates them.
+
 The CSTS API implements the CCSDS Cross Support Transfer Service (CSTS) Specification Framework.
 It serves as a foundation to implement CSTSs. More documentation is available  in the doc folder.
 
