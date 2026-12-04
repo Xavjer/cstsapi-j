@@ -13,6 +13,9 @@ public class QualifiedParameter {
 	private final Name name;
 	private final List<QualifiedValues> qualifiedValues;
 
+	/** The values in framework issue 2 where they differ from issue 1 (C6), null if not */
+	private List<QualifiedValues> issue2QualifiedValues;
+
 	/**
 	 * Instantiates a new Qualified Parameter with its specified Name.
 	 * 
@@ -43,6 +46,18 @@ public class QualifiedParameter {
 	}
 
 	/**
+	 * Sets the values sent in framework issue 2 instead of
+	 * {@link #getQualifiedValues()}: there a value is the parameter's own ASN.1
+	 * type embedded under its Published Identifier (921.1-B-2, C2.3), a set of
+	 * label lists one value rather than one per list.
+	 * 
+	 * @param issue2QualifiedValues the issue 2 values, null for none
+	 */
+	public void setIssue2QualifiedValues(List<QualifiedValues> issue2QualifiedValues) {
+		this.issue2QualifiedValues = issue2QualifiedValues;
+	}
+
+	/**
 	 * Encodes this Qualified Parameter into a CCSDS QualifiedParameter type.
 	 * 
 	 * @return the CCSDS QualifiedParameter type representing this object
@@ -62,7 +77,8 @@ public class QualifiedParameter {
 		qualifiedParameter.setParameterName(name.encode(new b2.ccsds.csts.common.types.Name()));
 		b2.ccsds.csts.common.types.SequenceOfQualifiedValue qualifiedValues = 
 				new b2.ccsds.csts.common.types.SequenceOfQualifiedValue();
-		for (QualifiedValues value : this.qualifiedValues) {
+		List<QualifiedValues> values = issue2QualifiedValues != null ? issue2QualifiedValues : this.qualifiedValues;
+		for (QualifiedValues value : values) {
 			qualifiedValues.getQualifiedValue().add(value.encode(new b2.ccsds.csts.common.types.QualifiedValue()));
 		}
 		qualifiedParameter.setQualifiedValues(qualifiedValues);

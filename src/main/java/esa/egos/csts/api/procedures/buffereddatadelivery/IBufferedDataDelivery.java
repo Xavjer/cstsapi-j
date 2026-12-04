@@ -109,6 +109,20 @@ public interface IBufferedDataDelivery extends IStatefulProcedure {
 	CstsResult transferData(byte[] data);
 
 	/**
+	 * Creates a TRANSFER-DATA operation with the given generation time and
+	 * forwards it to the underlying communications service. For data recorded
+	 * before, or measured at a time of its own (the time tag of a tracking data
+	 * measurement, for instance), rather than the time of the call.
+	 * 
+	 * This method is called by the provider.
+	 * 
+	 * @param data           the data to be transferred
+	 * @param generationTime the generation time of the data
+	 * @return the result of the transfer attempt
+	 */
+	CstsResult transferData(byte[] data, Time generationTime);
+
+	/**
 	 * Creates a TRANSFER-DATA operation and forwards it to the underlying
 	 * communications service.
 	 * 

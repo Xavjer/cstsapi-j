@@ -76,7 +76,7 @@ public abstract class AbstractInformationQuery extends AbstractProcedure impleme
 
 		for (Label label : list.getLabels()) {
 			getParameters().stream()
-			.filter(p -> p.getLabel().equals(label))
+			.filter(p -> p.getLabel().matches(label))
 			.forEach(p -> get.getQualifiedParameters().add(p.toQualifiedParameter()));
 		}
 
@@ -125,7 +125,7 @@ public abstract class AbstractInformationQuery extends AbstractProcedure impleme
 		int prevParamCount = 0;
 		for (Label label : labels) {
 			getParameters().stream()
-			.filter(p -> p.getLabel().equals(label))
+			.filter(p -> p.getLabel().matches(label))
 			.forEach(p -> get.getQualifiedParameters().add(p.toQualifiedParameter()));
 			
 			int paramCount = get.getQualifiedParameters().size();

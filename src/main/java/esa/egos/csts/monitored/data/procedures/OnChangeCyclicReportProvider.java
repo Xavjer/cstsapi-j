@@ -145,7 +145,7 @@ public class OnChangeCyclicReportProvider extends CyclicReportProvider implement
             case EMPTY:
                 for (Label label : labelLists.queryDefaultList().getLabels())
                 {
-                    parameters.stream().filter(p -> p.getLabel().equals(label)).forEach(p -> p.addObserver(this));
+                    parameters.stream().filter(p -> p.getLabel().matches(label)).forEach(p -> p.addObserver(this));
                 }
                 break;
 
@@ -162,7 +162,7 @@ public class OnChangeCyclicReportProvider extends CyclicReportProvider implement
             case LABELS_SET:
                 for (Label label : listOfParameters.getParameterLabels())
                 {
-                    parameters.stream().filter(p -> p.getLabel().equals(label)).forEach(p -> p.addObserver(this));
+                    parameters.stream().filter(p -> p.getLabel().matches(label)).forEach(p -> p.addObserver(this));
                 }
                 break;
 
@@ -170,7 +170,7 @@ public class OnChangeCyclicReportProvider extends CyclicReportProvider implement
                 LabelList namedList = labelLists.queryList(listOfParameters.getListName());
                 for (Label label : namedList.getLabels())
                 {
-                    parameters.stream().filter(p -> p.getLabel().equals(label)).forEach(p -> p.addObserver(this));
+                    parameters.stream().filter(p -> p.getLabel().matches(label)).forEach(p -> p.addObserver(this));
                 }
                 break;
 

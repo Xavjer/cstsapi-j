@@ -164,7 +164,7 @@ public abstract class AbstractNotification extends AbstractStatefulProcedure imp
 
 			for (Label label : defaultList.getLabels()) {
 				events.stream()
-				.filter(e -> e.getLabel().equals(label))
+				.filter(e -> e.getLabel().matches(label))
 				.forEach(this::observeEvent);
 			}
 			break;
@@ -203,7 +203,7 @@ public abstract class AbstractNotification extends AbstractStatefulProcedure imp
 				
 				int subscribedEventCount = subscribedEvents.size();
 				events.stream()
-				.filter(e -> e.getLabel().equals(label))
+				.filter(e -> e.getLabel().matches(label))
 				.forEach(this::observeEvent);
 				
 				// check if new events were added
@@ -231,7 +231,7 @@ public abstract class AbstractNotification extends AbstractStatefulProcedure imp
 
 			for (Label label : namedList.getLabels()) {
 				events.stream()
-				.filter(e -> e.getLabel().equals(label))
+				.filter(e -> e.getLabel().matches(label))
 				.forEach(this::observeEvent);
 			}
 			break;
@@ -343,7 +343,9 @@ public abstract class AbstractNotification extends AbstractStatefulProcedure imp
 	public CstsResult informOperationReturn(IConfirmedOperation confOperation) {
 		if (confOperation.getType() == OperationType.START) {
 			IStart start = (IStart) confOperation;
-			if (start.getStartDiagnostic() != null) {
+			// C4: only an extended START diagnostic carries this procedure's extension;
+			// 'out of service' and 'unable to comply' have none (NullPointerException)
+			if (start.getStartDiagnostic() != null && start.getStartDiagnostic().isExtended()) {
 				decodeStartDiagnosticExt(start.getStartDiagnostic().getDiagnosticExtension());
 			}
 		}

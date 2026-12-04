@@ -180,7 +180,10 @@ val generateAsn1 = tasks.register<GenerateAsn1>("generateAsn1") {
     description = "Generates the jASN1 classes of the ASN.1 modules into the build directory."
     compilerClasspath.from(asn1Compiler)
     issue1.from("$asn1/922.1-B-1.asn", "$asn1/921x1r2[Draft_20160901]_ASN.1.ori.asn", "$asn1/ISP1-CREDENTIALS.asn")
-    issue2.from("$asn1/922.1-B-1.asn", "$asn1/ISP1-CREDENTIALS.asn", "src/main/resources/asn1_b2/SFW_B2_ASN1.asn")
+    issue2.from(
+        "$asn1/922.1-B-1.asn", "$asn1/ISP1-CREDENTIALS.asn", "src/main/resources/asn1_b2/SFW_B2_ASN1.asn",
+        "src/main/resources/asn1_b2/922.2-B-2.asn"
+    )
     outputDirectory = layout.buildDirectory.dir("generated/asn1")
 }
 

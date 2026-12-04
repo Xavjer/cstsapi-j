@@ -89,6 +89,8 @@ public class IntegerArrayConfigurationParameter extends AbstractConfigurationPar
 	public QualifiedParameter toQualifiedParameter() {
 		QualifiedParameter qualifiedParameter = new QualifiedParameter(getName());
 		qualifiedParameter.getQualifiedValues().add(toQualifiedValues());
+		qualifiedParameter.setIssue2QualifiedValues(
+				Issue2ParameterValues.qualified(Issue2ParameterValues.ofIntegerSet(getOid(), value)));
 		return qualifiedParameter;
 	}
 

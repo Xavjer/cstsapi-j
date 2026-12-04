@@ -179,6 +179,19 @@ public class OIDs {
 	public static final ObjectIdentifier mdCstsProviderEventsId = ObjectIdentifier.of(mdCstsProvider, 2);
 	public static final ObjectIdentifier mdCstsProviderDirectivesId = ObjectIdentifier.of(mdCstsProvider, 3);
 	public static final ObjectIdentifier onChangeOptCyclicReportStartInvocExt = ObjectIdentifier.of(monitoredDataExtendedServiceParameters, 1);
+	// Tracking Data service, CCSDS 922.2-B-2 annexes C to E
+	public static final ObjectIdentifier trackingDataService = ObjectIdentifier.of(services, 2);
+	public static final ObjectIdentifier trackingDataDerivedServices = ObjectIdentifier.of(trackingDataService, 1);
+	public static final ObjectIdentifier trackingDataExtendedServiceParameters = ObjectIdentifier.of(trackingDataService, 2);
+	public static final ObjectIdentifier trackingDataServiceProcedures = ObjectIdentifier.of(trackingDataService, 3);
+	public static final ObjectIdentifier trackingDataServiceModules = ObjectIdentifier.of(trackingDataService, 4);
+	public static final ObjectIdentifier buffTrkDataMsgDel = ObjectIdentifier.of(trackingDataServiceProcedures, 1);
+	public static final ObjectIdentifier buffTrkDataMsgDelExtendedOpsParam = ObjectIdentifier.of(buffTrkDataMsgDel, 1);
+	public static final ObjectIdentifier buffTrkDataMsgDelExtendedProcParam = ObjectIdentifier.of(buffTrkDataMsgDel, 2);
+	public static final ObjectIdentifier buffTrkDataMsgDelEventsId = ObjectIdentifier.of(buffTrkDataMsgDel, 3);
+	public static final ObjectIdentifier buffTrkDataMsgDelDirectivesId = ObjectIdentifier.of(buffTrkDataMsgDel, 4);
+	public static final ObjectIdentifier buffTrkDataDelStartPosReturnExt = ObjectIdentifier.of(buffTrkDataMsgDelExtendedOpsParam, 1);
+	public static final ObjectIdentifier pBTDMDtrackingDataTypes = ObjectIdentifier.of(buffTrkDataMsgDelExtendedProcParam, 1);
 	public static final ObjectIdentifier rtnCfdpPduService = ObjectIdentifier.of(services, 100);
 	public static final ObjectIdentifier rtnCfdpPduDerivedServices = ObjectIdentifier.of(rtnCfdpPduService, 1);
 	public static final ObjectIdentifier rtnCfdpPduExtendedServiceParameters = ObjectIdentifier.of(rtnCfdpPduService, 2);

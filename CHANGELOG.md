@@ -6,6 +6,37 @@ notes of ESA's versions are in `doc/`; the git history has every change in detai
 
 Contributor: Xavjer (https://github.com/Xavjer)
 
+## 2.0.13-xavjer.2
+
+Tracking Data service (CCSDS 922.2-B-2, roadmap P8.4) and three defects found on the way.
+
+- Tracking Data: package `esa.egos.csts.tracking.data.procedures`. The Buffered Tracking Data
+  Message Delivery procedure (`BufferedTrackingDataMessageDeliveryProvider` and `...User`),
+  derived from Buffered Data Delivery: the TDM header in the positive START return (a START
+  while the provider has no header gets 'unable to comply'), each TDM atomic segment as a
+  TRANSFER-DATA with the time tag of its measurement, the tracking data types as configuration
+  parameter `pBTDMDtrackingDataTypes` readable through the Information Query procedure. The
+  service version follows the issue: 1 on framework issue 1, 2 on issue 2.
+- ASN.1 of 922.2-B-2 annexes C to E in `src/main/resources/asn1_b2/922.2-B-2.asn`, classes in
+  `src-gen` (`b2.ccsds.tracking.data`), OIDs in `OIDs`. Typing errors of the book corrected and
+  listed in the file.
+- Buffered Data Delivery: `transferData(byte[], Time)` with a generation time of its own.
+- C4, START diagnostics: the user side of Buffered Data Delivery, Cyclic Report and Notification
+  decoded its procedure's diagnostic extension also for 'out of service' and 'unable to comply',
+  which have none: NullPointerException in the user's thread, the application never got the
+  negative return. Decoded only when extended now.
+- C5, labels of framework issue 2: a label there is the Published Identifier only (921.1-B-2, E7
+  and E8). Decoded labels never equalled the typed labels of parameters and events, so GET,
+  cyclic reports and notifications by label found nothing in issue 2. `Label.matches` compares
+  the identifier when one side is an issue 2 label.
+- C6, parameter values of framework issue 2: a value there is the parameter's own type embedded
+  under its Published Identifier (C2.3, F3.16); the API left it empty, the provider failed to
+  encode the GET return (NullPointerException in its thread, the user waited in vain). The
+  configuration parameters of the framework (F3.16) and of Tracking Data now have their issue 2
+  form (`Issue2ParameterValues`); a parameter without one is reported 'undefined'.
+- Tests: `TrackingDataTest` (both framework issues), `TrackingDataOidsTest`, `LabelTest`,
+  `Issue2ParameterValuesTest`. The test configurations know the Tracking Data service type.
+
 ## 2.0.13-xavjer.1
 
 Fork of esa/cstsapi-j 2.0.13 (commit b0d3fe2), built for Java 25 as the base of the CSTS work of

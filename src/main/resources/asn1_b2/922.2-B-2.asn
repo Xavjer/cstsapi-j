@@ -1,0 +1,274 @@
+-- CCSDS 922.2-B-2, Cross Support Transfer Service - Tracking Data Service, February 2023:
+-- annex C (object identifiers), annex D (Buffered Tracking Data Message Delivery PDUs) and
+-- annex E (procedure parameters), as published. Corrected typing errors of the book:
+-- '::=' for '::=' in annex D, 'buffTrkDataMsgDelExtenendedOpsParam' for
+-- 'buffTrkDataMsgDelExtendedOpsParam' in annex D, '::-' for '::=' in annex E, and the
+-- export of buffTrkDataMsgDelExtendedOpsParam listed twice in annex C, the missing ';' after
+-- the EXPORTS of annex D and the commas between the modules of its IMPORTS.
+
+CCSDS-TRACKING-DATA-OBJECT-IDENTIFIERS
+{ iso(1) identified-organization(3) standards-producing-organization(112)
+   ccsds(4) css(4) csts(1) services(2) trackingDataService(2)
+   trackingDataServiceModules(4) object-identifiers(1) version(1)
+}
+
+DEFINITIONS
+
+IMPLICIT TAGS
+::= BEGIN
+
+EXPORTS   buffTrkDataMsgDelExtendedOpsParam
+,         trackingDataDerivedServices
+,         trackingDataExtendedServiceParameters
+,         trackingDataServiceProcedures
+,         buffTrkDataMsgDel
+,         buffTrkDataMsgDelExtendedProcParam
+,         buffTrkDataMsgDelEventsId
+,         buffTrkDataMsgDelDirectivesId
+;
+
+IMPORTS services
+,        crossSupportFunctionalities
+   FROM CCSDS-CSTS-OBJECT-IDENTIFIERS
+
+          BufferSize
+    FROM CCSDS-CSTS-COMMON-TYPES
+;
+
+-- The CCSDS-CSTS-OBJECT-IDENTIFIERS and CCSDS-CSTS-COMMON-TYPES modules
+-- are defined in F3.1 and F3.3 of reference [1].
+
+-- **********************************************************
+-- Root Object Identifiers of the Service
+
+trackingDataService OBJECT IDENTIFIER ::= {services 2}
+trackingDataDerivedServices   OBJECT IDENTIFIER ::=
+                                             {trackingDataService 1}
+trackingDataExtendedServiceParameters OBJECT IDENTIFIER ::=
+{trackingDataService 2}
+trackingDataServiceProcedures OBJECT IDENTIFIER ::=
+                                                {trackingDataService 3}
+trackingDataServiceModules OBJECT IDENTIFIER ::= {trackingDataService 4}
+
+-- **********************************************************
+-- Procedure Type Identifier:
+buffTrkDataMsgDel    OBJECT IDENTIFIER ::=
+                                    {trackingDataServiceProcedures 1}
+
+buffTrkDataMsgDelExtendedOpsParam     OBJECT IDENTIFIER ::=
+                                       {buffTrkDataMsgDel     1}
+buffTrkDataMsgDelExtendedProcParam    OBJECT IDENTIFIER ::=
+                                       {buffTrkDataMsgDel     2}
+buffTrkDataMsgDelEventsId             OBJECT IDENTIFIER ::=
+                                       {buffTrkDataMsgDel     3}
+buffTrkDataMsgDelDirectivesId         OBJECT IDENTIFIER ::=
+                                       {buffTrkDataMsgDel     4}
+
+-- **********************************************************
+-- Root Object Identifiers of the TD-CSTS Provider Functional
+-- Resource Type
+
+-- The Object Identifiers of the TD-CSTS Provider FR type
+-- are specified and registered in the SANA Functional Resources registry
+-- (reference [5]) under the crossSupportFunctionalities subtree.
+-- The root of the TD-CSTS Provider FR type OID has the
+-- classifier TdCstsProvider.
+-- All parameters of the TD-CSTS Provider FR shall be
+-- registered under the node of the tdCstsProvider subtree that has the
+-- Object Identifier {TdCstsProvider 1}.These include,but are not limited
+-- to, the service management parameters and and read-only functional
+-- resource parameters specified in subsection 4.6, section 5, and section 6.
+-- All events of the TD-CSTS Provider FR shall be
+-- registered under the node of the tdCstsProvider subtree that has the
+-- Object Identifier {TdCstsProvider 2}.
+-- All directives of the TD-CSTS Provider FR shall be
+-- registered under the node of the tdCstsProvider subtree that has the
+-- Object Identifier {TdCstsProvider 3}.
+
+-- **********************************************************
+-- Object Identifiers of procedures specified in reference [1] used by the
+-- Tracking Data service
+-- The Information Query procedures may be used to request the current
+-- values of procedure configuration parameters with the OIDs
+--    pACinitiatorId
+--    pACresponderId
+--    pACresponderPortId
+--    pACserviceInstanceId
+--    pBDDreturnBufferSize
+--    pBDDdeliveryMode
+--    pIQlistNames
+-- as defined in the CCSDS-CSTS-FW-PROCEDURE-PARAMETERS-EVENTS-DIRECTIVES
+-- module in F3.16 of reference [1].
+
+END
+
+CCSDS-TRACKING-DATA-BUFFERED-TRACKING-DATA-MESSAGE-DELIVERY-PDUS
+{ iso(1) identified-organization(3) standards-producing-organization(112)
+   ccsds(4) css(4) csts(1) services(2) trackingDataServiceModules(4)
+   extensions(2) buffTrkDataMsgDelPdus(1)
+   version(1)
+}
+
+DEFINITIONS
+IMPLICIT TAGS
+::= BEGIN
+
+EXPORTS    BufferedTrackingDataMessageDeliveryPdu
+;
+
+IMPORTS BufferedDataDeliveryPdu
+   FROM CCSDS-CSTS-BUFFERED-DATA-DELIVERY-PDUS
+           Extended
+     FROM CCSDS-CSTS-COMMON-TYPES
+           buffTrkDataMsgDelExtendedOpsParam
+     FROM CCSDS-TRACKING-DATA-OBJECT-IDENTIFIERS
+;
+
+-- =============================================================
+-- The Buffered Tracking Data Message Delivery procedure is derived from
+-- the Buffered Data Delivery procedure. It reuses the PDU defined in the
+-- Buffered Data Delivery procedure: BufferedDataDeliveryPdu type defined
+-- in the CCSDS-CSTS-BUFFERED-DATA-DELIVERY-PDUS module in F3.7 of
+-- reference [1].
+
+BufferedTrackingDataMessageDeliveryPdu     ::=   BufferedDataDeliveryPdu
+
+-- =============================================================
+-- *****
+-- START Invocation extension parameters
+-- No extension parameters are added to the START Invocation of the
+-- Buffered Data Delivery procedure. Therefore 'StartInvocation':
+-- 'startInvocationExtension': 'bddStartInvocExt':
+-- 'BuffDataDelStartInvocExt': 'buffDataDelStartInvocExtExtension' (refer
+-- to the CCSDS-CSTS-BUFFERED-DATA-DELIVERY-PDUS module in F3.7 of
+-- reference [1]) shall be set to 'notUsed'.
+
+-- START positive return parameters
+-- START positive return is extended with the tdm-header parameter. This
+-- extension is defined by 'StartReturn': 'StandardReturnHeader': 'result':
+-- 'positive': 'BuffTrkDataDelStartPosReturnExt'. No further parameters are
+-- added, i.e., 'StartReturn': 'StandardReturnHeader': 'result':
+-- 'positive': 'BuffTrkDataDelStartPosReturnExt':
+-- 'buffTrkDataDelStartPosReturnExtExtension' shall be set to 'notUsed'.
+
+BuffTrkDataDelStartPosReturnExt ::=   SEQUENCE
+{ tdmHeader                                 VisibleString
+, buffTrkDataDelStartPosReturnExtExtension Extended
+}
+
+buffTrkDataDelStartPosReturnExt   OBJECT IDENTIFIER ::=
+                              {buffTrkDataMsgDelExtendedOpsParam       1}
+
+-- START negative return extension parameters
+-- No extension parameters are added to the START negative return of the
+-- BufferedDataDelivery procedure. Therefore 'StartReturn':
+-- 'StandardReturnHeader': 'result': 'negative': 'negExtension' (refer to
+-- the CCSDS-CSTS-COMMON-OPERATIONS-PDUS module in F3.4 of reference [1])
+-- shall be set to 'notUsed'.
+
+-- START negative return extension diagnostics
+-- No extension diagnostics are added to the START negative return of the
+-- BufferedDataDelivery procedure. Therefore the negative StartReturn is
+-- returned using one of the common diagnostics of 'StandardReturnHeader':
+-- 'result': 'negative': 'diagnostic': 'Diagnostic' (refer to 3.3.2.7 of
+-- reference [1]) or one of the additional diagnostics defined by
+-- 'StartReturn': 'StandardReturnHeader': 'result': 'negative':
+-- 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'startDiagnosticExt': 'StartDiagnosticExt' or any of the additional
+-- values defined by 'StartReturn': 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'startDiagnosticExt': 'StartDiagnosticExt':
+-- 'startDiagnosticExtExtension': 'bddStartDiagExt':
+-- 'BuffDataDelStartDiagnosticExt' except
+-- buffDataDelStartDiagnosticExtExtension.
+
+-- *****
+-- STOP Invocation extension parameters
+-- No extension parameters are added to the STOP Invocation of the
+-- BufferedDataDelivery procedure. Therefore 'StopInvocation':
+-- 'stopInvocationExtension'(refer to the CCSDS-CSTS-COMMON-OPERATIONS-PDUS
+-- module in F3.4 of reference [1]) shall be set to 'notUsed'.
+
+-- STOP positive return extension parameters
+-- No extension parameters are added to the STOP positive return of the
+-- BufferedDataDelivery procedure. Therefore 'StopReturn':
+-- 'StandardReturnHeader': 'result': 'positive' (refer to the
+-- CCSDS-CSTS-COMMON-OPERATIONS-PDUS module in F3.4 of reference [1]) shall
+-- be set to 'notUsed'.
+
+-- STOP negative return extension parameters
+-- No extension parameters are added to the STOP negative return of the
+-- BufferedDataDelivery procedure. Therefore 'StopReturn':
+-- 'StandardReturnHeader': 'result': 'negative': 'negExtension' (refer to
+-- the CCSDS-CSTS-COMMON-OPERATIONS-PDUS module in F3.4 of reference [1])
+-- shall be set to 'notUsed'.
+
+-- STOP negative return extension diagnostics
+-- The negative StopReturn is returned using one of the common diagnostics
+-- of 'StandardReturnHeader': 'result': 'negative': 'diagnostic':
+-- 'Diagnostic' (refer to 3.3.2.7 of reference [1]). No additional
+-- diagnostics are specified, i.e., 'StopReturn': 'StandardReturnHeader':
+-- 'result': 'negative': 'diagnostic': 'Diagnostic' must not be set to
+-- 'diagnosticExtension'.
+
+-- *****
+-- TRANSFER-DATA Invocation extension parameters
+-- No extension parameters are added to the TRANSFER-DATA Invocation of the
+-- BufferedDataDelivery procedure. Therefore 'TransferDataInvocation':
+-- transferDataInvocationExtension (refer to the
+-- CCSDS-CSTS-COMMON- OPERATIONS-PDUS module in F3.4 of reference [1])
+-- shall be set to 'notUsed'.
+
+-- TRANSFER-DATA Invocation data parameter resolution
+-- The data parameter of the TRANSFER-DATA Invocation is resolved as an
+-- octet string. Therefore 'TransferDataInvocation': data':
+-- 'AbstractChoice' (refer to the CCSDS-CSTS-COMMON-OPERATIONS-PDUS module
+-- in F3.4 of reference [1]) shall be set to 'opaqueString'.
+
+-- *****
+-- NOTIFY Invocation extension
+-- No extension parameters are added to the NOTIFY Invocation of the
+-- BufferedDataDelivery. Therefore 'NotifyInvocation':
+-- 'notifyInvocationExtension' (refer to the
+-- CCSDS-CSTS-COMMON-OPERATIONS-PDUS module in F3.4 of reference [1]) shall
+-- be set to 'notUsed'.
+
+END
+
+CCSDS-TRACKING-DATA-SERVICE-PROCEDURE-PARAMETERS-EVENTS-DIRECTIVES
+{ iso(1) identified-organization(3) standards-producing-organization(112)
+   ccsds(4) css(4) csts(1) services(2) serviceIdentifiers(2)
+   trackingDataService(2) trackingDataServiceModules(4)
+   procedureParamEventDirective(3) version(1)
+}
+
+DEFINITIONS
+IMPLICIT TAGS
+::=   BEGIN
+
+IMPORTS buffTrkDataMsgDelExtendedProcParam
+FROM CCSDS-TRACKING-DATA-OBJECT-IDENTIFIERS
+;
+
+-- ============================================================
+-- BUFFERED TRACKING DATA MESSAGE DELIVERY
+
+pBTDMDtrackingDataTypes OBJECT IDENTIFIER ::=
+                           {buffTrkDataMsgDelExtendedProcParam      1}
+
+PBTDMDtrackingDataTypesType ::= SET OF TrackingDataType
+
+TrackingDataType ::=   INTEGER
+{ dopplerInstantaneous                 (0)
+, dopplerIntegrated                    (1)
+, range                                (2)
+, carrierPower                         (3)
+, carrierPowerToNoiseSpectralDensity   (4)
+, rangingPowerToNoiseSpectralDensity   (5)
+, receiveFrequency                     (6)
+, transmitFrequency                    (7)
+, transmitFrequencyRate                (8)
+, antennaAngles                        (9)
+}
+
+END

@@ -2,6 +2,7 @@ package esa.egos.csts.api.parameters.impl;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 import com.beanit.jasn1.ber.types.BerNull;
@@ -13,6 +14,8 @@ import esa.egos.csts.api.enumerations.ParameterQualifier;
  * This class represents the CCSDS QualifiedValues type.
  */
 public class QualifiedValues {
+
+	private static final Logger LOG = Logger.getLogger(QualifiedValues.class.getName());
 
 	private final ParameterQualifier qualifier;
 	private final List<ParameterValue> parameterValues;
@@ -96,13 +99,17 @@ public class QualifiedValues {
 			qualifiedValues.setUndefined(new BerNull());
 			break;
 		case VALID:
-			b2.ccsds.csts.common.types.TypeAndValue typeAndValue = new b2.ccsds.csts.common.types.TypeAndValue();
-			if (parameterValues.size() == 1) {
+			// C6: issue 2 has one embedded value of the parameter's type; a value
+			// without that form has no issue 2 definition: 'undefined' (C2.4 c)
+			// instead of an empty TypeAndValue the encoder cannot write
+			if (parameterValues.size() == 1 && parameterValues.get(0).getExtended() != null) {
+				b2.ccsds.csts.common.types.TypeAndValue typeAndValue = new b2.ccsds.csts.common.types.TypeAndValue();
 				parameterValues.get(0).encode(typeAndValue);
-			} 
-			qualifiedValues.setValid(typeAndValue);
-			// ComplexSet will remain unused, since ComplexSequence provides the same
-			// semantics in terms of Java
+				qualifiedValues.setValid(typeAndValue);
+			} else {
+				LOG.warning("No framework issue 2 form for " + this + ", reported as undefined");
+				qualifiedValues.setUndefined(new BerNull());
+			}
 			break;
 		}
 

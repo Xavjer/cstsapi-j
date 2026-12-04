@@ -69,6 +69,9 @@ public class SIIDConfigurationParameter extends AbstractConfigurationParameter {
 
 		qualifiedParameter.getQualifiedValues().add(qualifiedValue);
 
+		// C6: PACserviceInstanceIdType is ServiceInstanceIdentifier (F3.16)
+		qualifiedParameter.setIssue2QualifiedValues(Issue2ParameterValues.qualified(Issue2ParameterValues.of(getOid(),
+				serviceInstanceIdentifier.encode(new b2.ccsds.csts.service.instance.id.ServiceInstanceIdentifier()))));
 		return qualifiedParameter;
 	}
 

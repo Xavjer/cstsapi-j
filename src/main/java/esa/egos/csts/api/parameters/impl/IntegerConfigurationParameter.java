@@ -87,6 +87,8 @@ public class IntegerConfigurationParameter extends AbstractConfigurationParamete
 	public QualifiedParameter toQualifiedParameter() {
 		QualifiedParameter qualifiedParameter = new QualifiedParameter(getName());
 		qualifiedParameter.getQualifiedValues().add(toQualifiedValues());
+		qualifiedParameter.setIssue2QualifiedValues(
+				Issue2ParameterValues.qualified(Issue2ParameterValues.ofInteger(getOid(), value)));
 		return qualifiedParameter;
 	}
 

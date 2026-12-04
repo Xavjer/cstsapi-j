@@ -130,6 +130,13 @@ public class LabelLists extends AbstractConfigurationParameter implements Observ
 		QualifiedParameter qualifiedParameter = new QualifiedParameter(getName());
 		labelLists.stream().map(LabelList::toQualifiedValues)
 				.forEach(q -> qualifiedParameter.getQualifiedValues().add(q));
+		// C6: the named-label-lists parameters are a LabelListSet in issue 2 (F3.16)
+		b2.ccsds.csts.fw.procedure.parameters.events.directives.LabelListSet set =
+				new b2.ccsds.csts.fw.procedure.parameters.events.directives.LabelListSet();
+		labelLists.stream().forEach(l -> set.getLabelList()
+				.add(l.encode(new b2.ccsds.csts.fw.procedure.parameters.events.directives.LabelList())));
+		qualifiedParameter.setIssue2QualifiedValues(
+				Issue2ParameterValues.qualified(Issue2ParameterValues.of(getOid(), set)));
 		return qualifiedParameter;
 	}
 

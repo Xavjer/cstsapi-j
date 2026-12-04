@@ -390,6 +390,15 @@ public abstract class AbstractBufferedDataDelivery extends AbstractStatefulProce
 	}
 
 	@Override
+	public CstsResult transferData(byte[] data, Time generationTime) {
+		ITransferData transferData = createTransferData();
+		transferData.setGenerationTime(generationTime);
+		transferData.setSequenceCounter(getCurrentSequenceCounter());
+		transferData.setData(data);
+		return getState().process(transferData);
+	}
+
+	@Override
 	public CstsResult transferData(EmbeddedData embeddedData) {
 		ITransferData transferData = createTransferData();
 		transferData.setGenerationTime(Time.now());
@@ -500,7 +509,9 @@ public abstract class AbstractBufferedDataDelivery extends AbstractStatefulProce
 	public CstsResult informOperationReturn(IConfirmedOperation confOperation) {
 		if (confOperation.getType() == OperationType.START) {
 			IStart start = (IStart) confOperation;
-			if (start.getStartDiagnostic() != null) {
+			// C4: only an extended START diagnostic carries this procedure's extension;
+			// 'out of service' and 'unable to comply' have none (NullPointerException)
+			if (start.getStartDiagnostic() != null && start.getStartDiagnostic().isExtended()) {
 				decodeStartDiagnosticExt(start.getStartDiagnostic().getDiagnosticExtension());
 			}
 		}

@@ -233,7 +233,7 @@ public abstract class AbstractCyclicReport extends AbstractUnbufferedDataDeliver
 			diag = new ListOfParametersDiagnostics(ListOfParametersDiagnosticsType.UNKNOWN_PARAMETER_IDENTIFIER);
 			for (Label label : listOfParameters.getParameterLabels()) {
 				valid = parameters.stream()
-						.filter(p -> p.getLabel().equals(label))
+						.filter(p -> p.getLabel().matches(label))
 						.count() > 0;
 				if (!valid) {
 					diag.getUnknownParameterLabels().add(label);
@@ -333,7 +333,7 @@ public abstract class AbstractCyclicReport extends AbstractUnbufferedDataDeliver
 
 			for (Label label : defaultList.getLabels()) {
 				parameters.stream()
-				.filter(p -> p.getLabel().equals(label))
+				.filter(p -> p.getLabel().matches(label))
 				.forEach(p -> qualifiedParameters.add(p.toQualifiedParameter()));
 			}
 			break;
@@ -353,7 +353,7 @@ public abstract class AbstractCyclicReport extends AbstractUnbufferedDataDeliver
 		case LABELS_SET:
 			for (Label label : listOfParameters.getParameterLabels()) {
 				parameters.stream()
-				.filter(p -> p.getLabel().equals(label))
+				.filter(p -> p.getLabel().matches(label))
 				.forEach(p -> qualifiedParameters.add(p.toQualifiedParameter()));
 			}
 			break;
@@ -368,7 +368,7 @@ public abstract class AbstractCyclicReport extends AbstractUnbufferedDataDeliver
 
 			for (Label label : namedList.getLabels()) {
 				parameters.stream()
-				.filter(p -> p.getLabel().equals(label))
+				.filter(p -> p.getLabel().matches(label))
 				.forEach(p -> qualifiedParameters.add(p.toQualifiedParameter()));
 			}
 			break;
@@ -473,7 +473,9 @@ public abstract class AbstractCyclicReport extends AbstractUnbufferedDataDeliver
 	public CstsResult informOperationReturn(IConfirmedOperation confOperation) {
 		if (confOperation.getType() == OperationType.START) {
 			IStart start = (IStart) confOperation;
-			if (start.getStartDiagnostic() != null) {
+			// C4: only an extended START diagnostic carries this procedure's extension;
+			// 'out of service' and 'unable to comply' have none (NullPointerException)
+			if (start.getStartDiagnostic() != null && start.getStartDiagnostic().isExtended()) {
 				decodeStartDiagnosticExt(start.getStartDiagnostic().getDiagnosticExtension());
 				start.getStartDiagnostic().setMessage(getStartDiagnostic().toString());
 			}

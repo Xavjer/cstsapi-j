@@ -198,6 +198,27 @@ public class Label {
 	    return sb.toString();
 	}
 
+	/**
+	 * Whether this label and the given one name the same parameter or event. A
+	 * label of framework issue 2 is the Published Identifier only (921.1-B-2, E7
+	 * and E8; it implies the Functional Resource type or procedure type), so it
+	 * matches every label with that identifier. Before, labels decoded from issue 2
+	 * PDUs never equalled the typed labels of the parameters and events: GET,
+	 * cyclic reports and notifications by label found nothing (C5).
+	 * 
+	 * @param other the label to compare with
+	 * @return true if both labels name the same parameter or event
+	 */
+	public boolean matches(Label other) {
+		if (other == null) {
+			return false;
+		}
+		if (typeIdentifier == TypeIdentifier.GENERIC || other.typeIdentifier == TypeIdentifier.GENERIC) {
+			return identifier.equals(other.identifier);
+		}
+		return equals(other);
+	}
+
 	@Override
 	public int hashCode() {
 		final int prime = 31;
