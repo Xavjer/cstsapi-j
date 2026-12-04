@@ -323,7 +323,7 @@ public class ForwardFrameTest
                                                                  Arrays.asList(false, false, false)));
         assertDiscarded(user, FrameDiagnostic.FRAME_TOO_LONG, 6);
         awaitValue(3, bfdpProvider::getNumberDataUnitsReceived);
-        assertEquals(3, bfdpProvider.getQueueSize());
+        awaitValue(3, bfdpProvider::getQueueSize);
 
         IProcessData first = bfdpProvider.fetchAndProcess();
         assertEquals(1, first.getDataUnitId());
@@ -335,10 +335,10 @@ public class ForwardFrameTest
         // (C17: only as many as needed, and each buffer queued once, C16)
         sendBuffer(bfdpUser, 7, 3);
         awaitValue(6, bfdpProvider::getNumberDataUnitsReceived);
-        assertEquals(5, bfdpProvider.getQueueSize());
+        awaitValue(5, bfdpProvider::getQueueSize);
         sendBuffer(bfdpUser, 10, 3);
         awaitValue(9, bfdpProvider::getNumberDataUnitsReceived);
-        assertEquals(6, bfdpProvider.getQueueSize());
+        awaitValue(6, bfdpProvider::getQueueSize);
         for (long id = 7; id <= 12; id++)
         {
             assertEquals(id, bfdpProvider.fetchAndProcess().getDataUnitId());
@@ -470,6 +470,10 @@ public class ForwardFrameTest
         assertEquals(CstsResult.SUCCESS, bfdp.processBuffer(ids, frames, reports));
     }
 
+    /**
+     * Waits for a counter or the fill of the queue: the provider counts a frame when it has passed
+     * the checks and queues it a moment later, so one does not imply the other at any instant.
+     */
     private static void awaitValue(long expected, java.util.function.LongSupplier value) throws InterruptedException
     {
         long end = System.currentTimeMillis() + WAIT_SECONDS * 1000;
