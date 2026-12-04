@@ -15,8 +15,39 @@ Contributor: Xavjer (https://github.com/Xavjer)
   the association has asked its channel to end the connection (`IChannelInitiate.isClosedLocally`);
   the thread that holds the lock handles the end itself. The channel names itself in its calls to
   the association (`IChannelInform`, new default methods), so the association can tell them apart.
+  The lock is taken once per call: for a received PDU the state processing lets go of it while it
+  calls the service instance, which a second hold would prevent.
   `AbortWhileConnectionClosesTest` forces the race: it hung before, and the association binds
   again after it now. This was the open point of 2.0.13-xavjer.3.
+- C24, matching returns to invocations: `IServiceInform.informOpInvoked` (a new default method)
+  tells the application each operation it invokes, on the invoking thread, once the invoke
+  identifier is assigned and before the operation goes to the proxy. An application that keeps
+  several operations of a procedure outstanding (frames, directives) had no way to learn which
+  invoke identifier the procedure gave its operation.
+- C25, PEER-ABORT of the peer: the reading of a TML header waited for all eight octets
+  (CSTSAPI-29), so the single urgent octet of a PEER-ABORT followed by the end of the connection
+  became an 'unexpected close': the application saw a protocol abort without the diagnostic of
+  the peer. One octet and then the end is now the PEER-ABORT again, as SLEAPIJ-33 does in the
+  SLE API. `CstsClientTest.peerAbortOfTheProvider` failed before.
+- C26, deliveries while the application sends: a thread that sends holds the monitor of the
+  service instance while it waits for the lock of the association. The receiving thread took that
+  monitor on its way up: for a return, an acknowledgement or an invocation it waited for the end
+  of the send, and for a PEER-ABORT or a protocol abort, which it delivers with the association's
+  lock held, both threads waited for good (the service instance reset its counters under the
+  monitor). The way up no longer takes the monitor: the list of pending local returns is a
+  concurrent list, the counters are atomic. `DeliveryWhileSendingTest` holds the monitor as a
+  sending thread does: the receiving thread kept the association after a PEER-ABORT and the
+  deliveries did not arrive before, both pass now.
+- A simpler user side, package `esa.csts.client`, in the manner of `esa.sle.client` of the SLE
+  API: the configuration in code (`CstsConfig`, written to a temporary file for the API and
+  removed once read), `CstsUser` for the API, `MonitoredDataUser` (cyclic reports, queries,
+  notifications), `TrackingDataUser` (START with the TDM header, segments, tracking data types)
+  and `ForwardFrameUser` (frames numbered by the client, reset, directives through the Master
+  Throw Event procedure). Operations return futures; rejections fail with `CstsException`, whose
+  `detail()` is the most specific diagnostic the API decoded (`FrameDiagnostic`,
+  `SeqControlledDataProcDiagnostics`, `BindDiagnostic`, `CyclicReportStartDiagnostics` and so
+  on). Values stay the API's types. `CstsClientTest` runs each service against the providers of
+  the API.
 
 ## 2.0.13-xavjer.3
 

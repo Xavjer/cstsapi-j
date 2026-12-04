@@ -6,6 +6,25 @@ versioned <version>-xavjer.<n> and published as GitHub releases (jar, sources, P
 Build: ./gradlew build (JDK 25). The jASN1 classes in src-gen are checked against the ASN.1
 modules; ./gradlew updateGeneratedAsn1 regenerates them.
 
+Services in the fork: Monitored Data (922.1), Tracking Data (922.2) and Forward Frame (922.3),
+on both sides. For the user side, package esa.csts.client is the simpler way in: the
+configuration in code, futures for the operations, listeners for data and notifications, and
+CstsException with the diagnostic of the provider.
+
+    try (CstsUser csts = CstsUser.start(CstsConfig.builder("MCS")
+             .peer(CstsPeer.unauthenticated("STATION"))
+             .port(CstsPort.of("STATION_FF", "10.0.0.5", 5100)).build());
+         ForwardFrameUser ff = csts.forwardFrame(
+             InstanceConfig.of(spacecraft, facility, 1, "STATION", "STATION_FF", 1))) {
+        ff.bind().join();
+        ff.start(0).join();
+        long id = ff.send(frame).join();   // fails with CstsException, detail FrameDiagnostic
+        ff.stop().join();
+        ff.unbind().join();
+    }
+
+CstsClientTest shows each service against the providers of the API.
+
 The CSTS API implements the CCSDS Cross Support Transfer Service (CSTS) Specification Framework.
 It serves as a foundation to implement CSTSs. More documentation is available  in the doc folder.
 
