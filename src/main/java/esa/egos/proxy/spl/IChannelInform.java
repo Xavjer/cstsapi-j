@@ -30,6 +30,43 @@ public interface IChannelInform
     void rcvPeerAbort(int diagnostic, boolean originatorIsLocal);
 
     /**
+     * Receives an encoded PDU from the given channel. An association that ends its connection while
+     * the channel delivers (C23) overrides it to tell its own channel's calls from calls it no longer
+     * needs.
+     *
+     * @param data the PDU
+     * @param from the channel that received it
+     */
+    default void rcvSLEPDU(byte[] data, IChannelInitiate from)
+    {
+        rcvSLEPDU(data);
+    }
+
+    /**
+     * Receives a PEER_ABORT request from the given channel, see {@link #rcvSLEPDU(byte[], IChannelInitiate)}.
+     *
+     * @param diagnostic        the diagnostic
+     * @param originatorIsLocal whether the local TML aborted
+     * @param from              the channel that received it
+     */
+    default void rcvPeerAbort(int diagnostic, boolean originatorIsLocal, IChannelInitiate from)
+    {
+        rcvPeerAbort(diagnostic, originatorIsLocal);
+    }
+
+    /**
+     * Receives a PROTOCOL_ABORT request from the given channel, see
+     * {@link #rcvSLEPDU(byte[], IChannelInitiate)}.
+     *
+     * @param diagnostic the diagnostic
+     * @param from       the channel that detected it
+     */
+    default void rcvProtocolAbort(ISP1ProtocolAbortDiagnostics diagnostic, IChannelInitiate from)
+    {
+        rcvProtocolAbort(diagnostic);
+    }
+
+    /**
      * Receives a PROTOCOL_ABORT request.
      */
     void rcvProtocolAbort(ISP1ProtocolAbortDiagnostics diagnostic);

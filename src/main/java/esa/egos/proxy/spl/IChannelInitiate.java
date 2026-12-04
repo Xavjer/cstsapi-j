@@ -19,6 +19,18 @@ import esa.egos.proxy.xml.ProxyConfig;
 public interface IChannelInitiate
 {
     /**
+     * Whether the association asked this channel to end its connection (PEER-ABORT, disconnect or
+     * reset). The association then handles the end of the association itself, and a call of the
+     * channel that is still on its way to the association has nothing left to report (C23).
+     *
+     * @return true once the association asked to end the connection
+     */
+    default boolean isClosedLocally()
+    {
+        return false;
+    }
+
+    /**
      * Sends an encoded PDU.
      * 
      * @param data

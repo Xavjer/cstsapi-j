@@ -6,6 +6,18 @@ notes of ESA's versions are in `doc/`; the git history has every change in detai
 
 Contributor: Xavjer (https://github.com/Xavjer)
 
+## 2.0.13-xavjer.4
+
+- C23, abort while the connection ends: an application that aborted or released an association at
+  the moment the receiving thread delivered the end of the connection hung for good. The aborting
+  thread held the association's lock while the channel waited for its receiving thread, which
+  waited for that lock on its way into the association. The receiving thread now gives up once
+  the association has asked its channel to end the connection (`IChannelInitiate.isClosedLocally`);
+  the thread that holds the lock handles the end itself. The channel names itself in its calls to
+  the association (`IChannelInform`, new default methods), so the association can tell them apart.
+  `AbortWhileConnectionClosesTest` forces the race: it hung before, and the association binds
+  again after it now. This was the open point of 2.0.13-xavjer.3.
+
 ## 2.0.13-xavjer.3
 
 Forward Frame service (CCSDS 922.3-B-1, roadmap P8.5) and the defects of the framework
@@ -83,7 +95,7 @@ procedures it builds on. The service is defined on framework issue 2 only (servi
   quick succession.
 - Known and open: when an application aborts an association while the peer closes the
   connection, the aborting thread can wait forever for the receiving thread, which waits for
-  the association's lock. Upstream behaviour, not changed here.
+  the association's lock. Upstream behaviour, not changed here. Fixed in 2.0.13-xavjer.4 (C23).
 - Tests: `ForwardFrameTest` (the three procedures and C7 to C22 in passing), `FrameCheckTest`.
   The test configurations know the Forward Frame service type.
 

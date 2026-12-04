@@ -353,6 +353,67 @@ public class InitiatingAssoc extends Association
     }
 
     /**
+     * C23: a PDU of the channel, unless the association ends that channel's connection meanwhile.
+     */
+    @Override
+    public void rcvSLEPDU(byte[] data, IChannelInitiate from)
+    {
+        if (!lockInnerFor(from))
+        {
+            return;
+        }
+        try
+        {
+            rcvSLEPDU(data);
+        }
+        finally
+        {
+            this.innerLock.unlock();
+        }
+    }
+
+    /**
+     * C23: a PEER-ABORT of the channel, unless the association ends that channel's connection
+     * meanwhile.
+     */
+    @Override
+    public void rcvPeerAbort(int diagnostic, boolean originatorIsLocal, IChannelInitiate from)
+    {
+        if (!lockInnerFor(from))
+        {
+            return;
+        }
+        try
+        {
+            rcvPeerAbort(diagnostic, originatorIsLocal);
+        }
+        finally
+        {
+            this.innerLock.unlock();
+        }
+    }
+
+    /**
+     * C23: the end of the channel's connection, unless the association ends that connection itself.
+     */
+    @Override
+    public void rcvProtocolAbort(ISP1ProtocolAbortDiagnostics diagnostic, IChannelInitiate from)
+    {
+        if (!lockInnerFor(from))
+        {
+            return;
+        }
+        try
+        {
+            rcvProtocolAbort(diagnostic);
+        }
+        finally
+        {
+            this.innerLock.unlock();
+        }
+    }
+
+    /**
      * Receives a PROTOCOL_ABORT request. Lock and calls the base class.
      */
     @Override

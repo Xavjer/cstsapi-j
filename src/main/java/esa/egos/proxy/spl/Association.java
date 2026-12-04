@@ -6,6 +6,7 @@ import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.ListIterator;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -275,6 +276,35 @@ public abstract class Association implements ISrvProxyInitiate, IChannelInform {
 	@Override
 	public void rcvSLEPDU(byte[] data) {
 		rcvSLEPDUBlocking(data);
+	}
+
+	/**
+	 * Takes the inner lock for a call of the receiving thread of the given channel. C23: an
+	 * application thread that aborts or releases the association holds this lock while the channel
+	 * ends the connection and waits for its receiving thread to finish; the receiving thread, on its
+	 * way into the association, waited for the lock, and both waited for good. The receiving thread
+	 * now gives up once the association asked its channel to end the connection: the thread that
+	 * holds the lock handles the end of the association, and the call has nothing left to report.
+	 *
+	 * @param from the channel whose receiving thread calls
+	 * @return true with the inner lock taken, false without it when the call is to be dropped
+	 */
+	protected boolean lockInnerFor(IChannelInitiate from) {
+		try {
+			while (!this.innerLock.tryLock(10, TimeUnit.MILLISECONDS)) {
+				if (from != null && from.isClosedLocally()) {
+					if (LOG.isLoggable(Level.FINE)) {
+						LOG.fine("The association ends the connection of " + from
+								+ " itself, the call of its receiving thread is dropped");
+					}
+					return false;
+				}
+			}
+			return true;
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return false;
+		}
 	}
 
 	/**

@@ -83,6 +83,9 @@ public abstract class Channel implements IChannelInitiate, ITimeoutProcessor
 
     protected volatile boolean aboutToClose;
 
+    /** The association asked to end the connection, see {@link #isClosedLocally()} */
+    private volatile boolean closedLocally;
+
 
     public Channel()
     {
@@ -418,6 +421,7 @@ public abstract class Channel implements IChannelInitiate, ITimeoutProcessor
     @Override
     public void sendDisconnect()
     {
+        this.closedLocally = true;
         this.channelState.hlDisconnectReq();
     }
 
@@ -437,6 +441,8 @@ public abstract class Channel implements IChannelInitiate, ITimeoutProcessor
     @Override
     public void sendPeerAbort(int diagnostic)
     {
+        // C23: set before the channel waits for its receiving thread in the cleanup
+        this.closedLocally = true;
         this.channelState.hlPeerAbortReq(diagnostic);
     }
 
@@ -448,7 +454,14 @@ public abstract class Channel implements IChannelInitiate, ITimeoutProcessor
     public void sendReset()
     {
     	LOG.finer("TMLTR_SENDRESET " + LogMsg.TMLTR_SENDRESET.getCode());
+        this.closedLocally = true;
         this.channelState.hlResetReq();
+    }
+
+    @Override
+    public boolean isClosedLocally()
+    {
+        return this.closedLocally;
     }
 
     @Override
@@ -508,7 +521,7 @@ public abstract class Channel implements IChannelInitiate, ITimeoutProcessor
             {
                 LOG.fine("Forwarding PDU (length: " + data.length + " received on channel " + this);
             }
-            chInform.rcvSLEPDU(data);
+            chInform.rcvSLEPDU(data, this);
         }
         else if(data != null)
         {
@@ -721,7 +734,8 @@ public abstract class Channel implements IChannelInitiate, ITimeoutProcessor
             {
                 logError("Urgent data received " + PeerAbortDiagnostics.getPeerAbortDiagnosticByCode(diagnosticByte)
                         .toString());
-                chInform.rcvPeerAbort(diagnosticByte, (originator == EE_APIPX_ISP1ProtocolAbortOriginator.localTML));
+                chInform.rcvPeerAbort(diagnosticByte, (originator == EE_APIPX_ISP1ProtocolAbortOriginator.localTML),
+                                      this);
             }
             else
             {
@@ -729,7 +743,7 @@ public abstract class Channel implements IChannelInitiate, ITimeoutProcessor
                 ISP1ProtocolAbortDiagnostics diag = new ISP1ProtocolAbortDiagnostics(originator,
                                                                                                        diagnosticByte,
                                                                                                        errorCode);
-                chInform.rcvProtocolAbort(diag);
+                chInform.rcvProtocolAbort(diag, this);
             }
         }
     }
