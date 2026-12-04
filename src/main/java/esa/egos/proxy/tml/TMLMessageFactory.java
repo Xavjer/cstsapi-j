@@ -41,6 +41,12 @@ public class TMLMessageFactory
         	while (read < length) {
         		int left = (length - read);
         		int currentlyRead = is.read(this.buf, read, left);
+        		// C25: a PEER-ABORT is a single urgent byte, after which the peer closes;
+        		// reading on for a full header turned it into an unexpected close (a
+        		// protocol abort without diagnostic). As SLEAPIJ-33 of the SLE API.
+        		if (read == 1 && currentlyRead < 0) {
+        			break;
+        		}
         		if (currentlyRead < 0) {
                     error.setReference(EE_APIPX_TMLErrors.eeAPIPXtml_unexpectedClose);
                     throw new IOException("Connection has been unexpectedly closed: Received " + currentlyRead + " bytes from socket");

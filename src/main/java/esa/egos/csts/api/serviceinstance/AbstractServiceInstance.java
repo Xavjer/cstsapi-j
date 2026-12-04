@@ -8,6 +8,9 @@ import java.util.NoSuchElementException;
 import java.util.Observable;
 import java.util.Observer;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -91,13 +94,13 @@ public abstract class AbstractServiceInstance implements IServiceInstanceInterna
 	 * The sequence-count to be used for operations that are being passed to the
 	 * proxy component.
 	 */
-	private long pxySeqCount;
+	private final AtomicLong pxySeqCount = new AtomicLong();
 
 	/**
 	 * The invocation identifier to be assigned to the next confirmed operation
 	 * invocation received from the application.
 	 */
-	private int invokeId;
+	private final AtomicInteger invokeId = new AtomicInteger();
 
 	private PDUTranslator translator;
 
@@ -159,7 +162,8 @@ public abstract class AbstractServiceInstance implements IServiceInstanceInterna
 
 	private List<ReturnPair> remoteReturns = Collections.synchronizedList(new ArrayList<ReturnPair>());
 
-	private List<IConfirmedOperation> localReturns = new ArrayList<IConfirmedOperation>();
+	// C26: the receiving thread adds to it without the monitor of this service instance
+	private final List<IConfirmedOperation> localReturns = new CopyOnWriteArrayList<IConfirmedOperation>();
 
 	/**
 	 * The service instance identifier of this service instance.
@@ -192,9 +196,9 @@ public abstract class AbstractServiceInstance implements IServiceInstanceInterna
 
 		this.role = role;
 
-		this.pxySeqCount = 0;
+		this.pxySeqCount.set(0);
 		
-		this.invokeId = 0;
+		this.invokeId.set(0);
 
 		if (associationControlProcedure == null) {
 			IAssociationControlInternal assocControlProc = initialiseAssociationControl();
@@ -374,13 +378,14 @@ public abstract class AbstractServiceInstance implements IServiceInstanceInterna
 			confOp = (IConfirmedOperation) operation;
 
 			if (!IBind.class.isAssignableFrom(operation.getClass()) && !IUnbind.class.isAssignableFrom(operation.getClass())) {
-				this.invokeId++;
-				confOp.setInvokeIdentifier(this.invokeId);
+				confOp.setInvokeIdentifier(this.invokeId.incrementAndGet());
 			}
 		}
+		// C24: the application matches the return by the invoke id; this happens before
+		// the operation goes to the proxy, so before its return can arrive
+		this.serviceInform.informOpInvoked(operation);
 
-		this.pxySeqCount++;
-		long theSeqCount = this.pxySeqCount; 
+		long theSeqCount = this.pxySeqCount.incrementAndGet();
 
 		if(LOG.isLoggable(Level.FINE))
 		{
@@ -470,8 +475,7 @@ public abstract class AbstractServiceInstance implements IServiceInstanceInterna
 	 */
 	public synchronized Result forwardInitiatePxyOpRtn(IOperation operation, boolean b) {
 		
-		this.pxySeqCount++;
-		long theSeqCount = this.pxySeqCount; ;
+		long theSeqCount = this.pxySeqCount.incrementAndGet();
 
 		traceInitiateOperation(operation); // CSTSAPI-4
 		
@@ -510,8 +514,7 @@ public abstract class AbstractServiceInstance implements IServiceInstanceInterna
 
 	@Override
 	public synchronized Result forwardInitiatePxyOpAck(IOperation operation, boolean b) {
-		this.pxySeqCount++;
-		long theSeqCount = this.pxySeqCount; 
+		long theSeqCount = this.pxySeqCount.incrementAndGet();
 
 		traceInitiateOperation(operation); // CSTSAPI-4
 		
@@ -552,7 +555,9 @@ public abstract class AbstractServiceInstance implements IServiceInstanceInterna
 
 	@Override
 	public Result forwardInformAplOpInv(IOperation operation) {
-		synchronized(this) {
+		// C26: a thread that sends holds the monitor of this service instance while it waits
+		// for the lock of the association, which the receiving thread holds when it delivers
+		// an abort: the way up takes no monitor of the service instance
 		if (operation.isConfirmed()) {
 			IConfirmedOperation confOp = (IConfirmedOperation) operation;
 			this.localReturns.add(confOp);
@@ -560,13 +565,13 @@ public abstract class AbstractServiceInstance implements IServiceInstanceInterna
 		if(LOG.isLoggable(Level.FINE)) {
 			LOG.fine(operation.toString() + " invocation is beeing passed to the application ");
 		}
-		}
 		getApplicationServiceInform().informOpInvocation(operation);
 		return Result.S_OK;
 	}
 
 	@Override
-	public synchronized Result forwardInformAplOpRtn(IConfirmedOperation cop) {
+	public Result forwardInformAplOpRtn(IConfirmedOperation cop) {
+		// C26: without the monitor, see forwardInformAplOpInv
 		if(LOG.isLoggable(Level.FINE)) {
 			LOG.fine(cop.toString() + " return is beeing passed to the application ");
 		}
@@ -575,7 +580,8 @@ public abstract class AbstractServiceInstance implements IServiceInstanceInterna
 	}
 
 	@Override
-	public synchronized Result forwardInformAplOpAck(IAcknowledgedOperation aop) {
+	public Result forwardInformAplOpAck(IAcknowledgedOperation aop) {
+		// C26: without the monitor, see forwardInformAplOpInv
 		if(LOG.isLoggable(Level.FINE)) {
 			LOG.fine(aop.toString() + " acknowledgement is beeing passed to the application ");
 		}
@@ -1223,9 +1229,11 @@ public abstract class AbstractServiceInstance implements IServiceInstanceInterna
 		return this.proxy;
 	}
 
-	protected synchronized void resetSequenceCount() {
-		this.pxySeqCount = 0;
-		this.invokeId = 0;
+	// C26: not synchronized, the receiving thread resets on an abort with the lock of the
+	// association held
+	protected void resetSequenceCount() {
+		this.pxySeqCount.set(0);
+		this.invokeId.set(0);
 	}
 
 	/**

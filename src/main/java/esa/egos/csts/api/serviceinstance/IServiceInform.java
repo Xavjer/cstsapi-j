@@ -35,4 +35,16 @@ public interface IServiceInform {
 	 */
 	void protocolAbort();
 
+	/**
+	 * Informs the application that one of its invocations is passed to the proxy:
+	 * on the thread that invoked it, after the invoke identifier was assigned and
+	 * before its return or acknowledgement can arrive. An application that keeps
+	 * several confirmed operations of a procedure outstanding uses it to match the
+	 * returns to its invocations. Must not block. Does nothing by default.
+	 *
+	 * @param operation the operation being invoked
+	 */
+	default void informOpInvoked(IOperation operation) {
+	}
+
 }

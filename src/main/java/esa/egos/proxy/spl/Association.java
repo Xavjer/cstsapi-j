@@ -242,7 +242,21 @@ public abstract class Association implements ISrvProxyInitiate, IChannelInform {
 	 * initialized. E_FAIL The state-processing has failed.
 	 */
 	protected void rcvSLEPDUBlocking(byte[] data) {
-		this.innerLock.lock();
+		rcvSLEPDUBlocking(data, null);
+	}
+
+	/**
+	 * As {@link #rcvSLEPDUBlocking(byte[])} for the receiving thread of the given channel: the
+	 * call is dropped when the association ends that channel's connection meanwhile (C23).
+	 *
+	 * @param from the channel whose receiving thread calls, null to wait for the lock in any case
+	 */
+	protected void rcvSLEPDUBlocking(byte[] data, IChannelInitiate from) {
+		// the state processing lets go of the lock while it calls the service instance, so the
+		// lock is taken once here and not again around this call
+		if (!lockInnerFor(from)) {
+			return;
+		}
 		this.objMutex.lock();
 		try {
 			dumpPdu(true, data);
@@ -286,10 +300,14 @@ public abstract class Association implements ISrvProxyInitiate, IChannelInform {
 	 * now gives up once the association asked its channel to end the connection: the thread that
 	 * holds the lock handles the end of the association, and the call has nothing left to report.
 	 *
-	 * @param from the channel whose receiving thread calls
+	 * @param from the channel whose receiving thread calls, null to wait for the lock in any case
 	 * @return true with the inner lock taken, false without it when the call is to be dropped
 	 */
 	protected boolean lockInnerFor(IChannelInitiate from) {
+		if (from == null) {
+			this.innerLock.lock();
+			return true;
+		}
 		try {
 			while (!this.innerLock.tryLock(10, TimeUnit.MILLISECONDS)) {
 				if (from != null && from.isClosedLocally()) {

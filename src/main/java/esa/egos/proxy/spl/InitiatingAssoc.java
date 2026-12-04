@@ -335,21 +335,7 @@ public class InitiatingAssoc extends Association
     @Override
     public void rcvPeerAbort(int diagnostic, boolean originatorIsLocal)
     {
-
-        this.innerLock.lock();
-        this.objMutex.lock();
-
-        try
-        {
-            super.rcvPeerAbort(diagnostic, originatorIsLocal);
-        }
-        finally
-        {
-
-            this.objMutex.unlock();
-            this.innerLock.unlock();
-
-        }
+        rcvPeerAbort(diagnostic, originatorIsLocal, null);
     }
 
     /**
@@ -358,18 +344,9 @@ public class InitiatingAssoc extends Association
     @Override
     public void rcvSLEPDU(byte[] data, IChannelInitiate from)
     {
-        if (!lockInnerFor(from))
-        {
-            return;
-        }
-        try
-        {
-            rcvSLEPDU(data);
-        }
-        finally
-        {
-            this.innerLock.unlock();
-        }
+        // the lock is taken once: the state processing lets go of it while it calls the service
+        // instance, which a second hold would prevent
+        rcvSLEPDUBlocking(data, from);
     }
 
     /**
@@ -383,12 +360,14 @@ public class InitiatingAssoc extends Association
         {
             return;
         }
+        this.objMutex.lock();
         try
         {
-            rcvPeerAbort(diagnostic, originatorIsLocal);
+            super.rcvPeerAbort(diagnostic, originatorIsLocal);
         }
         finally
         {
+            this.objMutex.unlock();
             this.innerLock.unlock();
         }
     }
@@ -403,23 +382,6 @@ public class InitiatingAssoc extends Association
         {
             return;
         }
-        try
-        {
-            rcvProtocolAbort(diagnostic);
-        }
-        finally
-        {
-            this.innerLock.unlock();
-        }
-    }
-
-    /**
-     * Receives a PROTOCOL_ABORT request. Lock and calls the base class.
-     */
-    @Override
-    public void rcvProtocolAbort(ISP1ProtocolAbortDiagnostics diagnostic)
-    {
-        this.innerLock.lock();
         this.objMutex.lock();
         try
         {
@@ -430,6 +392,15 @@ public class InitiatingAssoc extends Association
             this.objMutex.unlock();
             this.innerLock.unlock();
         }
+    }
+
+    /**
+     * Receives a PROTOCOL_ABORT request. Lock and calls the base class.
+     */
+    @Override
+    public void rcvProtocolAbort(ISP1ProtocolAbortDiagnostics diagnostic)
+    {
+        rcvProtocolAbort(diagnostic, null);
     }
 
     /**
