@@ -124,17 +124,18 @@ public class EE_APIPX_BinderAdapter extends EE_APIPX_LinkAdapter
 
                 if (res == Result.S_OK)
                 {
-                    pBinder.setLink(this.eeAPIPXLink, psii);
+                    pBinder.setLink(this.eeAPIPXLink, regId.getReference());
                 }
-                else
+                else if (regId.getReference() != null)
                 {
+                    // registered, but listening failed
                     pBinder.deregisterPort(regId.getReference());
                 }
 
-                // send the result
+                // send the result (no registration id when the registry refused it)
                 sendResultMessage(MessId.mid_Rsp_RegisterPort.getCode(),
                                   res,
-                                  regId.getReference(),
+                                  regId.getReference() == null ? 0 : regId.getReference(),
                                   this.eeAPIPXLink);
             }
         }

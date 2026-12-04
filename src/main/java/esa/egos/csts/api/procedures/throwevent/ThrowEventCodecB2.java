@@ -5,8 +5,8 @@ import java.io.IOException;
 
 import com.beanit.jasn1.ber.ReverseByteArrayOutputStream;
 
-import b1.ccsds.csts.throw_.event.pdus.TeExecDirNegReturnDiagnosticExt;
-import b1.ccsds.csts.throw_.event.pdus.ThrowEventPdu;
+import b2.ccsds.csts.throw_.event.pdus.TeExecDirNegReturnDiagnosticExt;
+import b2.ccsds.csts.throw_.event.pdus.ThrowEventPdu;
 import esa.egos.csts.api.diagnostics.ThrowEventDiagnostic;
 import esa.egos.csts.api.enumerations.OperationType;
 import esa.egos.csts.api.extensions.EmbeddedData;
@@ -16,6 +16,10 @@ import esa.egos.csts.api.operations.IOperation;
 import esa.egos.csts.api.types.SfwVersion;
 
 
+/**
+ * Throw Event codec of framework issue 2. C22: it used the issue 1 PDU and
+ * diagnostic types, and an issue 2 EXECUTE-DIRECTIVE could not be encoded.
+ */
 public class ThrowEventCodecB2 {
 	
 	public static EmbeddedData encodeExecuteDirectiveDiagnosticExt(AbstractThrowEvent throwEvent) {
@@ -43,12 +47,12 @@ public class ThrowEventCodecB2 {
 		if (operation.getType() == OperationType.EXECUTE_DIRECTIVE) {
 			IExecuteDirective executeDirective = (IExecuteDirective) operation;
 			if (isInvoke) {
-				pdu.setExecuteDirectiveInvocation((b1.ccsds.csts.common.operations.pdus.ExecuteDirectiveInvocation)executeDirective.encodeExecuteDirectiveInvocation());
+				pdu.setExecuteDirectiveInvocation((b2.ccsds.csts.common.operations.pdus.ExecuteDirectiveInvocation)executeDirective.encodeExecuteDirectiveInvocation());
 			} else {
 				if (executeDirective.isAcknowledgement()) {
-					pdu.setExecuteDirectiveAcknowledge((b1.ccsds.csts.common.operations.pdus.ExecuteDirectiveAcknowledge)executeDirective.encodeExecuteDirectiveAcknowledge());
+					pdu.setExecuteDirectiveAcknowledge((b2.ccsds.csts.common.operations.pdus.ExecuteDirectiveAcknowledge)executeDirective.encodeExecuteDirectiveAcknowledge());
 				} else {
-					pdu.setExecuteDirectiveReturn((b1.ccsds.csts.common.operations.pdus.ExecuteDirectiveReturn)executeDirective.encodeExecuteDirectiveReturn());
+					pdu.setExecuteDirectiveReturn((b2.ccsds.csts.common.operations.pdus.ExecuteDirectiveReturn)executeDirective.encodeExecuteDirectiveReturn());
 				}
 			}
 		}

@@ -1,8 +1,13 @@
 package esa.egos.csts.api.procedures.sequencecontrolleddataprocessing;
 
+import java.io.UncheckedIOException;
+import com.beanit.jasn1.ber.types.BerType;
+import b2.ccsds.csts.fw.procedure.parameters.events.directives.PSCDPresetDirectiveDirQualType;
+import esa.egos.csts.api.types.SfwVersion;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 
 import com.beanit.jasn1.ber.ReverseByteArrayOutputStream;
@@ -45,20 +50,24 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 
 	private long firstDataUnitId;
 
-	private HashMap<IConfirmedProcessData, ConditionalTime> earliestDataProcessingTimeMap;
-	private HashMap<IConfirmedProcessData, ConditionalTime> latestDataProcessingTimeMap;
+	// filled by the thread of the association, read and emptied by production
+	private Map<IConfirmedProcessData, ConditionalTime> earliestDataProcessingTimeMap;
+	private Map<IConfirmedProcessData, ConditionalTime> latestDataProcessingTimeMap;
 
 	private ConditionalTime earliestDataProcessingTime;
 	private ConditionalTime latestDataProcessingTime;
+
+	/** The largest DataUnitId (IntUnsigned, 0 .. 4294967295) */
+	private static final long MAX_DATA_UNIT_ID = 4294967295L;
 
 	private long dataUnitId;
 
 	private DataProcessingStatus dataProcessingStatus;
 
-	private boolean waitingForProcessing;
+	private volatile boolean waitingForProcessing;
 	private Semaphore waitForProcessing;
 
-	private boolean waitingForOperational;
+	private volatile boolean waitingForOperational;
 	private Semaphore waitForOperational;
 
 	private SeqControlledDataProcDiagnostics diagnostics;
@@ -67,8 +76,8 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 
 	public AbstractSequenceControlledDataProcessing() {
 		super();
-		earliestDataProcessingTimeMap = new HashMap<>();
-		latestDataProcessingTimeMap = new HashMap<>();
+		earliestDataProcessingTimeMap = new ConcurrentHashMap<>();
+		latestDataProcessingTimeMap = new ConcurrentHashMap<>();
 		dataUnitId = -1;
 		waitingForProcessing = false;
 		waitForProcessing = new Semaphore(0);
@@ -154,12 +163,12 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 	}
 
 	@Override
-	public HashMap<IConfirmedProcessData, ConditionalTime> getEarliestDataProcessingTimeMap() {
+	public Map<IConfirmedProcessData, ConditionalTime> getEarliestDataProcessingTimeMap() {
 		return earliestDataProcessingTimeMap;
 	}
 
 	@Override
-	public HashMap<IConfirmedProcessData, ConditionalTime> getLatestDataProcessingTimeMap() {
+	public Map<IConfirmedProcessData, ConditionalTime> getLatestDataProcessingTimeMap() {
 		return latestDataProcessingTimeMap;
 	}
 
@@ -265,8 +274,22 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 
 	@Override
 	public CstsResult requestReset() {
-		ParameterValue nextDataUnitIdValue = new ParameterValue(ParameterType.UNSIGNED_INTEGER);
-		nextDataUnitIdValue.getIntegerParameterValues().add(getFirstDataUnitId());
+		return requestReset(getFirstDataUnitId());
+	}
+
+	@Override
+	public CstsResult requestReset(long nextDataUnitId) {
+		ParameterValue nextDataUnitIdValue;
+		if (getServiceInstance().getSfwVersion() == SfwVersion.B2) {
+			// C14: issue 2 qualifies 'reset' with the embedded
+			// PSCDPresetDirectiveDirQualType (4.8.4.4.3.2); the issue 1 form
+			// left the EMBEDDED PDV empty and could not be encoded
+			nextDataUnitIdValue = new ParameterValue(EmbeddedData.of(OIDs.pSCDPresetDirectiveDirQual,
+					encodeBer(new PSCDPresetDirectiveDirQualType(nextDataUnitId))));
+		} else {
+			nextDataUnitIdValue = new ParameterValue(ParameterType.UNSIGNED_INTEGER);
+			nextDataUnitIdValue.getIntegerParameterValues().add(nextDataUnitId);
+		}
 	
 		DirectiveQualifier directiveQualifier = new DirectiveQualifier(DirectiveQualifierValuesType.PARAMETERLESS_VALUES);
 		directiveQualifier.getValues().getValues().add(nextDataUnitIdValue);
@@ -282,24 +305,88 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 		earliestDataProcessingTimeMap.clear();
 		latestDataProcessingTimeMap.clear();
 		clearQueue();
-		dataUnitId = -1;
-		if (isProcessing()) {
-			waitingForProcessing = true;
+		restartDataUnitSequence();
+		// C9: decide whether to wait under the lock that completeProcessing and
+		// the production status change take, so their release cannot come in
+		// between the check and the wait and be lost
+		boolean waitProcessing;
+		synchronized (this) {
+			waitProcessing = isProcessing();
+			waitingForProcessing = waitProcessing;
+		}
+		if (waitProcessing) {
 			waitForProcessing.acquire();
 		}
-		if (ActiveLocked.class.isInstance(getState())) {
-			waitingForOperational = true;
+		// 4.8.3.8 d: locked, wait until production is operational, not for the
+		// next change to operational (which never comes if it already is)
+		boolean waitOperational;
+		synchronized (this) {
+			waitOperational = ActiveLocked.class.isInstance(getState())
+					&& getServiceInstance().getProductionStatus().getCurrentState() != ProductionState.OPERATIONAL;
+			waitingForOperational = waitOperational;
+		}
+		if (waitOperational) {
 			waitForOperational.acquire();
 		}
 	}
 
 	@Override
-	public boolean verifyDataUnitId(IConfirmedProcessData processData) {
-		// if first invocation
-		if (dataUnitId == -1) {
-			dataUnitId = firstDataUnitId;
+	public long getRequestedFirstDataUnitId(IExecuteDirective executeDirective) {
+		ParameterValue value = executeDirective.getDirectiveQualifier().getValues().getValues().get(0);
+		EmbeddedData embedded = value.getExtended();
+		if (embedded == null) {
+			return value.getIntegerParameterValues().get(0);
 		}
-		return processData.getDataUnitId() == dataUnitId++;
+		if (!OIDs.pSCDPresetDirectiveDirQual.equals(embedded.getOid())) {
+			throw new IllegalArgumentException("Not a reset qualifier: " + embedded.getOid());
+		}
+		PSCDPresetDirectiveDirQualType nextDataUnitId = new PSCDPresetDirectiveDirQualType();
+		try (ByteArrayInputStream is = new ByteArrayInputStream(embedded.getData())) {
+			nextDataUnitId.decode(is);
+		} catch (IOException e) {
+			throw new IllegalArgumentException("Reset qualifier cannot be decoded", e);
+		}
+		return nextDataUnitId.longValue();
+	}
+
+	private static byte[] encodeBer(BerType value) {
+		try (ReverseByteArrayOutputStream os = new ReverseByteArrayOutputStream(16, true)) {
+			value.encode(os);
+			return os.getArray();
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	@Override
+	public void restartDataUnitSequence() {
+		dataUnitId = -1;
+	}
+
+	@Override
+	public long getExpectedDataUnitId() {
+		return dataUnitId == -1 ? firstDataUnitId : dataUnitId;
+	}
+
+	@Override
+	public boolean isLateData() {
+		// 4.8.4.2.7.1 f: the latest start time has passed when the invocation arrives
+		return latestDataProcessingTime != null && latestDataProcessingTime.isKnown()
+				&& latestDataProcessingTime.getTime().isBefore(Time.now());
+	}
+
+	@Override
+	public boolean verifyDataUnitId(IConfirmedProcessData processData) {
+		// C8: the expected value is the first-data-unit-id after START or reset,
+		// then the one after the last positive return (921.1-B-2, 4.8.4.2.4 c);
+		// checking does not move it, a rejected invocation leaves it unchanged
+		return processData.getDataUnitId() == getExpectedDataUnitId();
+	}
+
+	@Override
+	public void acceptDataUnitId(IConfirmedProcessData processData) {
+		// wraps around to zero at the end of the range of DataUnitId (4.8.3.2.4)
+		dataUnitId = processData.getDataUnitId() == MAX_DATA_UNIT_ID ? 0 : processData.getDataUnitId() + 1;
 	}
 
 	@Override
@@ -316,7 +403,9 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 	public IProcessData fetchAndProcess() {
 		IConfirmedProcessData processData = (IConfirmedProcessData) fetch();
 		ConditionalTime latestTime = getLatestDataProcessingTime(processData);
-		if (latestTime.isKnown() && latestTime.getTime().isAfter(Time.now())) {
+		// C7: expired when the latest processing time has passed; the test was
+		// reversed and discarded the data units that were still in time
+		if (latestTime != null && latestTime.isKnown() && latestTime.getTime().isBefore(Time.now())) {
 			dataProcessingStatus = DataProcessingStatus.EXPIRED;
 			IEvent event = getEvent(OIDs.pSCDPexpired);
 			event.fire(EventValue.empty(), Time.now());
@@ -326,6 +415,9 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 			notify.setEventTime(event.getTime());
 			notify.setInvocationExtension(encodeNotifyInvocationExtension(false));
 			getState().process(notify);
+			// discarded (4.8.3.3.2.5), production does not get it
+			discarded(processData);
+			return null;
 		} else {
 			setProcessing(true);
 			setLastProcessedDataUnitId(processData.getDataUnitId());
@@ -338,7 +430,9 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 	public IProcessData fetchAndProcessBlocking() throws InterruptedException {
 		IConfirmedProcessData processData = (IConfirmedProcessData) fetchBlocking();
 		ConditionalTime latestTime = getLatestDataProcessingTime(processData);
-		if (latestTime.isKnown() && latestTime.getTime().isAfter(Time.now())) {
+		// C7, see fetchAndProcess
+		if (latestTime != null && latestTime.isKnown() && latestTime.getTime().isBefore(Time.now())) {
+			dataProcessingStatus = DataProcessingStatus.EXPIRED;
 			IEvent event = getEvent(OIDs.pSCDPexpired);
 			event.fire(EventValue.empty(), Time.now());
 			INotify notify = createNotify();
@@ -347,6 +441,8 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 			notify.setEventTime(event.getTime());
 			notify.setInvocationExtension(encodeNotifyInvocationExtension(false));
 			getState().process(notify);
+			discarded(processData);
+			return null;
 		} else {
 			setProcessing(true);
 			setLastProcessedDataUnitId(processData.getDataUnitId());
@@ -364,6 +460,16 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 			waitForProcessing.release();
 			waitingForProcessing = false;
 		}
+	}
+
+	/**
+	 * A data unit left the Input Queue without being processed (expired).
+	 * 
+	 * @param processData the discarded PROCESS-DATA invocation
+	 */
+	protected void discarded(IConfirmedProcessData processData) {
+		earliestDataProcessingTimeMap.remove(processData);
+		latestDataProcessingTimeMap.remove(processData);
 	}
 
 	public ConditionalTime getEarliestDataProcessingTime(IConfirmedProcessData processData) {
@@ -398,9 +504,11 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 
 			ProductionState state = ProductionState.getProductionStateByCode(code);
 			if (state == ProductionState.OPERATIONAL) {
-				if (waitingForOperational) {
-					waitForOperational.release();
-					waitingForOperational = false;
+				synchronized (this) {
+					if (waitingForOperational) {
+						waitForOperational.release();
+						waitingForOperational = false;
+					}
 				}
 			}
 
@@ -508,7 +616,12 @@ public abstract class AbstractSequenceControlledDataProcessing extends AbstractD
 			if (confOperation.getResult() == OperationResult.POSITIVE) {
 				decodeProcessDataPosReturnExtension(confOperation.getReturnExtension());
 			} else if (confOperation.getResult() == OperationResult.NEGATIVE) {
-				decodeProcessDataDiagnosticExt(confOperation.getDiagnostic().getDiagnosticExtension());
+				// C10: a diagnostic of 3.3.2.7.1 is not extended, there is nothing to decode
+				if (confOperation.getDiagnostic() != null && confOperation.getDiagnostic().isExtended()) {
+					decodeProcessDataDiagnosticExt(confOperation.getDiagnostic().getDiagnosticExtension());
+				} else {
+					setDiagnostics(null);
+				}
 				decodeProcessDataNegReturnExtension(confOperation.getReturnExtension());
 			}
 		}

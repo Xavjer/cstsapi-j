@@ -79,7 +79,7 @@ public class SequenceControlledDataProcessingCodecB1{
 	public static EmbeddedData encodeProcessDataPosReturnExtension(AbstractSequenceControlledDataProcessing sequenceControlledDataProcessing) {
 
 		SequContrDataProcProcDataPosReturnExt returnExtension = new SequContrDataProcProcDataPosReturnExt();
-		returnExtension.setDataUnitId(new DataUnitId(sequenceControlledDataProcessing.getDataUnitId()));
+		returnExtension.setDataUnitId(new DataUnitId(sequenceControlledDataProcessing.getExpectedDataUnitId()));
 		returnExtension.setSequContrDataProcProcDataPosReturnExtExtension(
 				sequenceControlledDataProcessing.encodeProcessDataPosReturnExtExtension().encode(
 				new b1.ccsds.csts.common.types.Extended()));
@@ -98,7 +98,7 @@ public class SequenceControlledDataProcessingCodecB1{
 	public static EmbeddedData encodeProcessDataNegReturnExtension(AbstractSequenceControlledDataProcessing sequenceControlledDataProcessing) {
 
 		SequContrDataProcProcDataNegReturnExt returnExtension = new SequContrDataProcProcDataNegReturnExt();
-		returnExtension.setDataUnitId(new DataUnitId(sequenceControlledDataProcessing.getDataUnitId()));
+		returnExtension.setDataUnitId(new DataUnitId(sequenceControlledDataProcessing.getExpectedDataUnitId()));
 		returnExtension.setSequContrDataProcProcDataNegReturnExtExtension(sequenceControlledDataProcessing.encodeProcessDataNegReturnExtExtension().encode(
 				new b1.ccsds.csts.common.types.Extended()));
 

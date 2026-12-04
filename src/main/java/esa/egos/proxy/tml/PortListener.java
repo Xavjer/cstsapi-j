@@ -138,6 +138,16 @@ public class PortListener
             return Result.SLE_E_STATE;
         }
 
+        // C15: already listening on this port, nothing to open; a second bind
+        // fails, and the cleanup of that failure closed the listener in use
+        ConnManagerThread listening = this.portThMap.get(port);
+        if (listening != null && listening.getServerSocket() != null && !listening.getServerSocket().isClosed())
+        {
+            LOG.fine("TML: already listening on port " + port);
+            this.objMutex.unlock();
+            return Result.S_OK;
+        }
+
         try
         {
             serverSocket = new ServerSocket();
@@ -290,14 +300,16 @@ public class PortListener
         String msgtmp = "TML: stop listen called port= " + port;
         LOG.fine(msgtmp);
 
-        ServerSocket serverSocket = this.portThMap.get(port).getServerSocket();
+        ConnManagerThread listening = this.portThMap.get(port);
+        ServerSocket serverSocket = listening == null ? null : listening.getServerSocket();
         if (serverSocket == null)
         {
             if (LOG.isLoggable(Level.FINEST))
             {
                 LOG.finest("No listening on port " + port);
             }
-
+            // C15: the lock was kept on this path
+            this.objMutex.unlock();
             return;
         }
 

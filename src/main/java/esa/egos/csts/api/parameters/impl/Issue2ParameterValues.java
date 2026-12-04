@@ -48,6 +48,23 @@ public final class Issue2ParameterValues
         INTEGER_TYPES.put(OIDs.pBDPprocessingLatencyLimit, ProcessingLatencyLimit::new);
         INTEGER_TYPES.put(OIDs.pCRminimumAllowedDeliveryCycle, IntPos::new);
         INTEGER_TYPES.put(OIDs.pDPinputQueueSize, BufferSize::new);
+        // 922.3-B-1 annex F
+        for (ObjectIdentifier length : new ObjectIdentifier[] { OIDs.pSCFDPmaxFrameLen, OIDs.pSCFDPminFrameLen,
+                                                                OIDs.pBFDPmaxFrameLen, OIDs.pBFDPminFrameLen })
+        {
+            INTEGER_TYPES.put(length, IntPos::new);
+        }
+        for (ObjectIdentifier counter : new ObjectIdentifier[] { OIDs.pSCFDPnumberDataUnitsRcvd,
+                                                                 OIDs.pSCFDPnumberDataUnitsToProcessing,
+                                                                 OIDs.pSCFDPnumberDataUnitsProcessed,
+                                                                 OIDs.pBFDPnumberDataUnitsRcvd,
+                                                                 OIDs.pBFDPnumberDataUnitsToProcessing,
+                                                                 OIDs.pBFDPnumberDataUnitsProcessed })
+        {
+            INTEGER_TYPES.put(counter, b2.ccsds.csts.common.types.IntUnsigned::new);
+        }
+        INTEGER_TYPES.put(OIDs.pMTEenableThrowEvent,
+                          b2.ccsds.forward.frame.service.procedure.parameters.events.directives.PMTEenableThrowEventType::new);
     }
 
     /** The integer set types of the services by parameter */
@@ -124,8 +141,6 @@ public final class Issue2ParameterValues
         {
             return null;
         }
-        QualifiedValues qualifiedValues = new QualifiedValues(ParameterQualifier.VALID);
-        qualifiedValues.getParameterValues().add(new ParameterValue(value));
-        return Collections.singletonList(qualifiedValues);
+        return Collections.singletonList(new QualifiedValues(ParameterQualifier.VALID).setIssue2Value(value));
     }
 }

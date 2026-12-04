@@ -40,7 +40,6 @@ import esa.egos.csts.api.operations.IStop;
 import esa.egos.csts.api.operations.ITransferData;
 import esa.egos.csts.api.operations.IUnbind;
 import esa.egos.csts.api.operations.impl.OpsFactory;
-import esa.egos.csts.api.operations.impl.b1.ConfirmedProcessData;
 import esa.egos.csts.api.parameters.IConfigurationParameter;
 import esa.egos.csts.api.parameters.IParameter;
 import esa.egos.csts.api.procedures.associationcontrol.IAssociationControl;
@@ -552,7 +551,9 @@ public abstract class AbstractProcedure implements IProcedureInternal {
 	 *         this procedure, null otherwise
 	 */
 	public IConfirmedProcessData createConfirmedProcessData() {
-		IConfirmedProcessData confirmedProcessData = new ConfirmedProcessData();
+		// C13: the operation of the framework issue of the service instance; it
+		// was always the issue 1 class, which an issue 2 codec cannot encode
+		IConfirmedProcessData confirmedProcessData = OpsFactory.createConfirmedProcessData(getServiceInstance().getSfwVersion());
 		confirmedProcessData.setProcedureInstanceIdentifier(getProcedureInstanceIdentifier());
 		try {
 			confirmedProcessData.setServiceInstanceIdentifier(getServiceInstance().getServiceInstanceIdentifier());

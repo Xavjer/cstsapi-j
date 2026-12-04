@@ -19,7 +19,6 @@ import esa.egos.csts.api.operations.IStop;
 import esa.egos.csts.api.operations.ITransferData;
 import esa.egos.csts.api.operations.IUnbind;
 import esa.egos.csts.api.operations.impl.OpsFactory;
-import esa.egos.csts.api.operations.impl.b1.ConfirmedProcessData;
 import esa.egos.csts.api.types.SfwVersion;
 import esa.egos.proxy.xml.FrameworkConfig;
 
@@ -284,7 +283,7 @@ public class AssocTranslator {
 			processData.decodeProcessDataInvocation(pdu.getProcessDataInvocation());
 			operation = processData;
 		} else {
-			IConfirmedProcessData processData = new ConfirmedProcessData();
+			IConfirmedProcessData processData = OpsFactory.createConfirmedProcessData(SfwVersion.B1);
 			processData.decodeProcessDataInvocation(pdu.getProcessDataInvocation());
 			operation = processData;
 		}
@@ -304,8 +303,8 @@ public class AssocTranslator {
 			processData.decodeProcessDataInvocation(pdu.getProcessDataInvocation());
 			operation = processData;
 		} else {
-			IConfirmedProcessData processData = new ConfirmedProcessData();
-			 processData.decodeProcessDataInvocation(pdu.getProcessDataInvocation());
+			IConfirmedProcessData processData = OpsFactory.createConfirmedProcessData(SfwVersion.B2);
+			processData.decodeProcessDataInvocation(pdu.getProcessDataInvocation());
 			operation = processData;
 		}
 		return operation;

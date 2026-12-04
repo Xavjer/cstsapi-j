@@ -9,6 +9,7 @@ import com.beanit.jasn1.ber.types.BerNull;
 
 import b1.ccsds.csts.common.types.TypeAndValueComplexQualified.ComplexSequence;
 import esa.egos.csts.api.enumerations.ParameterQualifier;
+import esa.egos.csts.api.extensions.EmbeddedData;
 
 /**
  * This class represents the CCSDS QualifiedValues type.
@@ -16,6 +17,9 @@ import esa.egos.csts.api.enumerations.ParameterQualifier;
 public class QualifiedValues {
 
 	private static final Logger LOG = Logger.getLogger(QualifiedValues.class.getName());
+
+	/** The value in framework issue 2, where it differs from the issue 1 values (C6) */
+	private EmbeddedData issue2Value;
 
 	private final ParameterQualifier qualifier;
 	private final List<ParameterValue> parameterValues;
@@ -45,6 +49,19 @@ public class QualifiedValues {
 	 * 
 	 * @return
 	 */
+	/**
+	 * Sets the value sent in framework issue 2: the parameter's own type embedded
+	 * under its Published Identifier (921.1-B-2, C2.3). Issue 1 keeps the
+	 * parameter values.
+	 * 
+	 * @param issue2Value the issue 2 value, null for none
+	 * @return this object
+	 */
+	public QualifiedValues setIssue2Value(EmbeddedData issue2Value) {
+		this.issue2Value = issue2Value;
+		return this;
+	}
+
 	public List<ParameterValue> getParameterValues() {
 		return parameterValues;
 	}
@@ -102,7 +119,11 @@ public class QualifiedValues {
 			// C6: issue 2 has one embedded value of the parameter's type; a value
 			// without that form has no issue 2 definition: 'undefined' (C2.4 c)
 			// instead of an empty TypeAndValue the encoder cannot write
-			if (parameterValues.size() == 1 && parameterValues.get(0).getExtended() != null) {
+			if (issue2Value != null) {
+				b2.ccsds.csts.common.types.TypeAndValue typeAndValue = new b2.ccsds.csts.common.types.TypeAndValue();
+				issue2Value.encode(typeAndValue);
+				qualifiedValues.setValid(typeAndValue);
+			} else if (parameterValues.size() == 1 && parameterValues.get(0).getExtended() != null) {
 				b2.ccsds.csts.common.types.TypeAndValue typeAndValue = new b2.ccsds.csts.common.types.TypeAndValue();
 				parameterValues.get(0).encode(typeAndValue);
 				qualifiedValues.setValid(typeAndValue);

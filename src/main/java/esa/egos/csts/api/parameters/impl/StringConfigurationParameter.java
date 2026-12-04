@@ -89,11 +89,6 @@ public class StringConfigurationParameter extends AbstractConfigurationParameter
 	public QualifiedParameter toQualifiedParameter() {
 		QualifiedParameter qualifiedParameter = new QualifiedParameter(getName());
 		qualifiedParameter.getQualifiedValues().add(toQualifiedValues());
-		if (OIDs.pACinitiatorId.equals(getOid()) || OIDs.pACresponderId.equals(getOid())) {
-			// C6: PACinitiatorIdType and PACresponderIdType are AuthorityIdentifier (F3.16)
-			qualifiedParameter.setIssue2QualifiedValues(Issue2ParameterValues.qualified(Issue2ParameterValues.of(getOid(),
-					new b2.ccsds.csts.common.types.AuthorityIdentifier(CSTSUtils.encodeString(value)))));
-		}
 		return qualifiedParameter;
 	}
 
@@ -108,6 +103,11 @@ public class StringConfigurationParameter extends AbstractConfigurationParameter
 		ParameterValue parameterValue = new ParameterValue(ParameterType.CHARACTER_STRING);
 		parameterValue.getStringParameterValues().add(value);
 		qualifiedValue.getParameterValues().add(parameterValue);
+		if (OIDs.pACinitiatorId.equals(getOid()) || OIDs.pACresponderId.equals(getOid())) {
+			// C6: PACinitiatorIdType and PACresponderIdType are AuthorityIdentifier (F3.16)
+			qualifiedValue.setIssue2Value(Issue2ParameterValues.of(getOid(),
+					new b2.ccsds.csts.common.types.AuthorityIdentifier(CSTSUtils.encodeString(value))));
+		}
 		return qualifiedValue;
 	}
 

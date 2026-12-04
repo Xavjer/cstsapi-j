@@ -1,7 +1,7 @@
 -- CCSDS 922.2-B-2, Cross Support Transfer Service - Tracking Data Service, February 2023:
 -- annex C (object identifiers), annex D (Buffered Tracking Data Message Delivery PDUs) and
 -- annex E (procedure parameters), as published. Corrected typing errors of the book:
--- '::=' for '::=' in annex D, 'buffTrkDataMsgDelExtenendedOpsParam' for
+-- the sign U+2237 in place of '::' of '::=' in annex D, 'buffTrkDataMsgDelExtenendedOpsParam' for
 -- 'buffTrkDataMsgDelExtendedOpsParam' in annex D, '::-' for '::=' in annex E, and the
 -- export of buffTrkDataMsgDelExtendedOpsParam listed twice in annex C, the missing ';' after
 -- the EXPORTS of annex D and the commas between the modules of its IMPORTS.

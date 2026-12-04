@@ -1,6 +1,6 @@
 package esa.egos.csts.api.productionstatus;
 
-import java.io.IOException;
+import java.math.BigInteger;
 import java.util.Observable;
 
 import com.beanit.jasn1.ber.types.BerInteger;
@@ -114,13 +114,10 @@ public class ProductionStatus extends Observable {
 	}
 	
 	public b2.ccsds.csts.common.types.ProductionStatus encode(b2.ccsds.csts.common.types.ProductionStatus productionStatus) {
-		//productionStatus.getBerInteger().add(new BerInteger(state.getCode()));
-		try {
-			productionStatus.encodeAndSave((int)state.getCode());
-		} catch (IOException ioe) {
-			ioe.printStackTrace();
-		}
-		
+		// C11: the state is the value of the ENUMERATED; encodeAndSave takes a
+		// buffer size, not the value, and failed for 'configured' (0) and left
+		// the value unset otherwise
+		productionStatus.value = BigInteger.valueOf(state.getCode());
 		return productionStatus;
 	}
 

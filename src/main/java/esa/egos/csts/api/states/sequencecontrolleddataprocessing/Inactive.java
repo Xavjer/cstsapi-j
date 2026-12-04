@@ -18,6 +18,12 @@ public class Inactive extends State<ISequenceControlledDataProcessingInternal> {
 
 	@Override
 	public CstsResult process(IOperation operation) {
+		if (operation.getType() == OperationType.NOTIFY) {
+			// C12: production status and configuration changes while inactive are
+			// ignored (921.1-B-2, table 4-44), not a protocol error that aborts
+			// the association
+			return CstsResult.IGNORED;
+		}
 		if (operation.getType() != OperationType.START) {
 			getProcedure().raiseProtocolError();
 			return CstsResult.PROTOCOL_ERROR;
@@ -29,6 +35,8 @@ public class Inactive extends State<ISequenceControlledDataProcessingInternal> {
 			start.setStartDiagnostic(new StartDiagnostic(StartDiagnosticType.UNABLE_TO_COMPLY));
 		} else {
 			start.setPositiveResult();
+			// C10: 4.8.3.2.2, the sequence starts again at the first-data-unit-id
+			getProcedure().restartDataUnitSequence();
 			getProcedure().setState(new ActiveProcessing(getProcedure()));
 			getProcedure().forwardInvocationToApplication(start);
 		}

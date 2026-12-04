@@ -1,6 +1,7 @@
 package esa.egos.csts.api.directives;
 
 import esa.egos.csts.api.extensions.EmbeddedData;
+import esa.egos.csts.api.functionalresources.FunctionalResourceName;
 import esa.egos.csts.api.procedures.impl.ProcedureInstanceIdentifier;
 
 public class DirectiveQualifier {
@@ -9,9 +10,11 @@ public class DirectiveQualifier {
 
 	private final ProcedureInstanceIdentifier procedureInstanceIdentifier;
 
-	// this should probably be a FunctionalResourceName
-	// probably a mistake in the CCSDS ASN.1 file
+	// issue 1 qualifies a functional resource directive with the instance
+	// number, issue 2 with the FunctionalResourceName (type and instance)
 	private final int functionalResourceInstanceNumber;
+
+	private final FunctionalResourceName functionalResourceName;
 
 	private DirectiveQualifierValues values;
 
@@ -21,6 +24,7 @@ public class DirectiveQualifier {
 		this.type = DirectiveQualifierType.LOCAL_PROCEDURE_DIRECTIVE_QUALIFIER;
 		procedureInstanceIdentifier = null;
 		functionalResourceInstanceNumber = -1;
+		functionalResourceName = null;
 		values = new DirectiveQualifierValues(valuesType);
 		extension = null;
 	}
@@ -30,6 +34,7 @@ public class DirectiveQualifier {
 		this.type = DirectiveQualifierType.SERVICE_PROCEDURE_DIRECTIVE_QUALIFIER;
 		this.procedureInstanceIdentifier = procedureInstanceIdentifier;
 		functionalResourceInstanceNumber = -1;
+		functionalResourceName = null;
 		values = new DirectiveQualifierValues(valuesType);
 		extension = null;
 	}
@@ -38,6 +43,24 @@ public class DirectiveQualifier {
 		this.type = DirectiveQualifierType.FUNCTIONAL_RESOURCE_DIRECTIVE_QUALIFIER;
 		this.procedureInstanceIdentifier = null;
 		this.functionalResourceInstanceNumber = functionalResourceInstanceNumber;
+		this.functionalResourceName = null;
+		values = new DirectiveQualifierValues(valuesType);
+		extension = null;
+	}
+
+	/**
+	 * A directive for a functional resource instance, named as framework issue 2
+	 * requires (921.1-B-2, 3.12); valid for issue 1 as well, which uses the
+	 * instance number only.
+	 * 
+	 * @param functionalResourceName the functional resource instance
+	 * @param valuesType             the kind of qualifier values
+	 */
+	public DirectiveQualifier(FunctionalResourceName functionalResourceName, DirectiveQualifierValuesType valuesType) {
+		this.type = DirectiveQualifierType.FUNCTIONAL_RESOURCE_DIRECTIVE_QUALIFIER;
+		this.procedureInstanceIdentifier = null;
+		this.functionalResourceInstanceNumber = functionalResourceName.getInstanceNumber();
+		this.functionalResourceName = functionalResourceName;
 		values = new DirectiveQualifierValues(valuesType);
 		extension = null;
 	}
@@ -46,6 +69,7 @@ public class DirectiveQualifier {
 		this.type = DirectiveQualifierType.EXTENDED;
 		procedureInstanceIdentifier = null;
 		functionalResourceInstanceNumber = -1;
+		functionalResourceName = null;
 		values = null;
 		this.extension = extension;
 	}
@@ -56,6 +80,14 @@ public class DirectiveQualifier {
 
 	public ProcedureInstanceIdentifier getProcedureInstanceIdentifier() {
 		return procedureInstanceIdentifier;
+	}
+
+	/**
+	 * @return the functional resource instance of an issue 2 directive, or of
+	 *         an issue 1 directive created with its name; null otherwise
+	 */
+	public FunctionalResourceName getFunctionalResourceName() {
+		return functionalResourceName;
 	}
 
 	public int getFunctionalResourceInstanceNumber() {
@@ -124,9 +156,14 @@ public class DirectiveQualifier {
 		case FUNCTIONAL_RESOURCE_DIRECTIVE_QUALIFIER:
 			b2.ccsds.csts.common.operations.pdus.ExecuteDirectiveInvocation.DirectiveQualifier.FunctResourceDirQualifier functResourceDirQualifier = 
 				new b2.ccsds.csts.common.operations.pdus.ExecuteDirectiveInvocation.DirectiveQualifier.FunctResourceDirQualifier();
-			b2.ccsds.csts.common.types.FunctionalResourceName functionalResourceName = new b2.ccsds.csts.common.types.FunctionalResourceName();
-			functionalResourceName.setFunctionalResourceInstanceNumber(new b2.ccsds.csts.common.types.FunctionalResourceInstanceNumber(functionalResourceInstanceNumber));
-			functResourceDirQualifier.setFunctResourceName(functionalResourceName);
+			// C21: issue 2 names the resource by type and instance; the type was
+			// never set and the encoder failed
+			if (functionalResourceName == null) {
+				throw new IllegalStateException("A functional resource directive of framework issue 2 needs the "
+						+ "functional resource type: create the qualifier with a FunctionalResourceName");
+			}
+			functResourceDirQualifier.setFunctResourceName(
+					functionalResourceName.encode(new b2.ccsds.csts.common.types.FunctionalResourceName()));
 			functResourceDirQualifier.setFunctionalResourceQualifiers(values.encode(new b2.ccsds.csts.common.operations.pdus.DirectiveQualifierValues()));
 			directiveQualifier.setFunctResourceDirQualifier(functResourceDirQualifier);
 			break;
@@ -200,13 +237,13 @@ public class DirectiveQualifier {
 			}
 			directiveQualifier.setValues(DirectiveQualifierValues.decode(qualifier.getServiceProcDirQualifier().getServiceProcDirQualifierValues()));
 		} else if (qualifier.getFunctResourceDirQualifier() != null) {
-			int instanceNumber = qualifier.getFunctResourceDirQualifier().getFunctResourceName().getFunctionalResourceInstanceNumber().intValue();
+			FunctionalResourceName name = FunctionalResourceName.decode(qualifier.getFunctResourceDirQualifier().getFunctResourceName());
 			if (qualifier.getFunctResourceDirQualifier().getFunctionalResourceQualifiers().getNoQualifierValues() != null) {
-				directiveQualifier = new DirectiveQualifier(instanceNumber, DirectiveQualifierValuesType.NO_QUALIFIER_VALUES);
+				directiveQualifier = new DirectiveQualifier(name, DirectiveQualifierValuesType.NO_QUALIFIER_VALUES);
 			} else if (qualifier.getFunctResourceDirQualifier().getFunctionalResourceQualifiers().getParameterlessValues() != null) {
-				directiveQualifier = new DirectiveQualifier(instanceNumber, DirectiveQualifierValuesType.PARAMETERLESS_VALUES);
+				directiveQualifier = new DirectiveQualifier(name, DirectiveQualifierValuesType.PARAMETERLESS_VALUES);
 			} else if (qualifier.getFunctResourceDirQualifier().getFunctionalResourceQualifiers().getSequenceOfParamIdsAndValues()!= null) {
-				directiveQualifier = new DirectiveQualifier(instanceNumber, DirectiveQualifierValuesType.SEQUENCE_OF_PARAMETER_IDS_AND_VALUES);
+				directiveQualifier = new DirectiveQualifier(name, DirectiveQualifierValuesType.SEQUENCE_OF_PARAMETER_IDS_AND_VALUES);
 			}
 			directiveQualifier.setValues(DirectiveQualifierValues.decode(qualifier.getFunctResourceDirQualifier().getFunctionalResourceQualifiers()));
 		} else if (qualifier.getDirectiveQualifierExtension() != null) {

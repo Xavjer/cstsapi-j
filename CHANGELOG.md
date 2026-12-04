@@ -6,6 +6,87 @@ notes of ESA's versions are in `doc/`; the git history has every change in detai
 
 Contributor: Xavjer (https://github.com/Xavjer)
 
+## 2.0.13-xavjer.3
+
+Forward Frame service (CCSDS 922.3-B-1, roadmap P8.5) and the defects of the framework
+procedures it builds on. The service is defined on framework issue 2 only (service version 1).
+
+- Forward Frame: package `esa.egos.csts.forward.frame.procedures`.
+  - Sequence-Controlled Frame Data Processing (`SequenceControlledFrameDataProcessingProvider`
+    and `...User`): the input-queue-size of the START, the checks of a frame against the GVCID
+    bit mask, the authorized GVCID and the frame lengths with the negative returns 'invalid
+    GVCID', 'frame too short' and 'frame too long', the counters of received, submitted and
+    processed frames.
+  - Buffered Frame Data Processing (`BufferedFrameDataProcessingProvider` and `...User`): the
+    three parameters of the START, reported in one configuration change notification, the same
+    checks with the events 'invalid GVCID', 'frame too short' and 'frame too long' carrying the
+    data-unit-id (`ForwardFrameEvents`), the counters.
+  - Master Throw Event (`MasterThrowEventProvider` and `...User`): directives refused with
+    'master throw event disabled' while the procedure is disabled, and with 'unknown directive'
+    unless they are for a functional resource instance.
+  - Masks for TC, AOS and USLP frames. Where the book does not order the checks, the GVCID comes
+    first; a frame of fewer than four octets is too short. 'Increment the input-queue-size'
+    (4.5.3.4 b, 5.5.3.4 c) is read as the fill of the queue, which the framework keeps; the
+    configured size stays as set.
+- ASN.1 of 922.3-B-1 annexes B to F in `src/main/resources/asn1_b2/922.3-B-1.asn`, classes in
+  `src-gen` (`b2.ccsds.buffered`, `forward`, `master`, `sequence`), OIDs in `OIDs`. New
+  configuration parameter types: `OctetStringConfigurationParameter`, `ReadOnlyIntegerParameter`.
+- Sequence-Controlled Data Processing:
+  - C7, expiry: a data unit counted as expired while its latest start time was still ahead, and
+    one that had expired was processed. Now the reverse, and an expired data unit is not handed
+    to production (`fetchAndProcess` returns null).
+  - C8, data unit sequence: a rejected PROCESS-DATA moved the expected data-unit-id on, so after
+    one rejection every following invocation was out of sequence. The expected value now
+    follows the last positive return (4.8.3.2.3) and wraps to zero after 4294967295.
+  - C9, reset: in the locked state the reset waited for the next change of production to
+    operational, also when production already was operational (forever, the association's
+    thread blocked); the wake-ups of production could get lost between check and wait; the
+    first-data-unit-id of the directive was not taken over when the reset left the locked state.
+  - C10, PROCESS-DATA returns: the data-unit-id of a return is the one the provider expects
+    (4.8.4.2.4), not -1 before the first accepted invocation; 'late data' when the latest start
+    time has already passed (4.8.4.2.7.1 f); in the locked state 'unable to process' while
+    production is halted, and the return extension the other negative returns carry; a new
+    START restarts the sequence at its first-data-unit-id. The user side decoded the diagnostic
+    extension also for diagnostics that have none.
+  - C12: a production status change while inactive was taken as a protocol error and aborted
+    the association; it is ignored (table 4-44).
+  - C14, issue 2 reset directive: the qualifier is the embedded `PSCDPresetDirectiveDirQualType`
+    (4.8.4.4.3.2); the issue 1 form could not be encoded. `requestReset(long)` sets the
+    next data-unit-id; a reset whose qualifier cannot be read gets 'unknown qualifier'.
+- C11, production status in issue 2: the value of the ENUMERATED was never set (the call meant
+  to set it takes a buffer size), so every Data Processing notification of issue 2 failed.
+- C13, confirmed PROCESS-DATA was always created as the issue 1 operation, which the issue 2
+  codec cannot encode; created and decoded for the issue of the service instance now.
+- Buffered Data Processing:
+  - C16, forward buffers: every FORWARD-BUFFER PDU was added to one shared buffer, so each
+    buffer queued the invocations of all earlier ones again; the size limit is the maximum
+    forward buffer size (4.7.3.2.1.4), not the Input Queue size.
+  - C17, transfer modes: in complete mode reading stopped and never resumed (the flag that
+    allowed the resumption was never set), which blocked the association for good; it now
+    resumes when a forward buffer of maximum size fits again, and production can notify
+    meanwhile. In timely mode the provider discarded as many queued data units as it had
+    received instead of as many as needed (4.7.3.2.2.4).
+  - C18, latency timers: cancelling a data unit without a timer threw; the timers are shared by
+    three threads and are kept in a concurrent map.
+  - C19, notifications: an event of a derived procedure threw an exception; the configuration
+    change notification lacked the Data Processing extension.
+- Throw Event:
+  - C20: the user side decoded the extension of a return diagnostic that had none.
+  - C21, issue 2 names the functional resource of a directive by type and instance
+    (`DirectiveQualifier(FunctionalResourceName, ...)`); with the instance number only the
+    encoder failed.
+  - C22: the issue 2 codec used the issue 1 PDU types and could encode nothing.
+- C15, communication server: the registration of a responder port never received its link, so
+  the closing of any link removed the registrations of all other service instances; a second
+  listen on a port failed and its cleanup closed the listener in use; a lock stayed taken when
+  a port had no listener. Seen as 'Failure to connect' when service instances were created in
+  quick succession.
+- Known and open: when an application aborts an association while the peer closes the
+  connection, the aborting thread can wait forever for the receiving thread, which waits for
+  the association's lock. Upstream behaviour, not changed here.
+- Tests: `ForwardFrameTest` (the three procedures and C7 to C22 in passing), `FrameCheckTest`.
+  The test configurations know the Forward Frame service type.
+
 ## 2.0.13-xavjer.2
 
 Tracking Data service (CCSDS 922.2-B-2, roadmap P8.4) and three defects found on the way.

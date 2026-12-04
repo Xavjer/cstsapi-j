@@ -3,17 +3,19 @@ package esa.egos.csts.api.procedures.buffereddataprocessing;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.Semaphore;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
 import com.beanit.jasn1.ber.ReverseByteArrayOutputStream;
 
+import esa.egos.csts.api.states.State;
+import esa.egos.csts.api.procedures.IStatefulProcedureInternal;
 import esa.egos.csts.api.enumerations.CstsResult;
 import esa.egos.csts.api.enumerations.DataTransferMode;
 import esa.egos.csts.api.enumerations.EventValueType;
@@ -41,23 +43,24 @@ public abstract class AbstractBufferedDataProcessing extends AbstractDataProcess
 
 	private static final ProcedureType TYPE = ProcedureType.of(OIDs.bufferedDataProcessing);
 
-	private HashMap<IProcessData, ScheduledFuture<?>> latencyTimers;
+	// started by the thread of the association, cancelled by production and by
+	// the timer thread (C18)
+	private Map<IProcessData, ScheduledFuture<?>> latencyTimers;
 	private ScheduledExecutorService executorService;
 
-	private Semaphore suspend;
+	/** Waits and wakes for space on the Input Queue in complete transfer mode (C17) */
+	private final Object queueSpace = new Object();
+
+	private volatile boolean terminated;
 	
 	// set by user
 	private IForwardBuffer forwardBuffer;
-
-	// set by provider
-	private boolean readingSuspended;
 	
 	private final BufferedDataProcessingCodec codec;
 
 	public AbstractBufferedDataProcessing() {
-		latencyTimers = new HashMap<>();
+		latencyTimers = new ConcurrentHashMap<>();
 		executorService = Executors.newSingleThreadScheduledExecutor();
-		suspend = new Semaphore(0);
 		codec = new BufferedDataProcessingCodec(this);
 	}
 	
@@ -86,7 +89,9 @@ public abstract class AbstractBufferedDataProcessing extends AbstractDataProcess
 	public void terminate() {
 		forwardBuffer = createForwardBuffer();
 		latencyTimers.values().forEach(t -> t.cancel(true));
-		latencyTimers = new HashMap<>();
+		latencyTimers = new ConcurrentHashMap<>();
+		terminated = true;
+		queueSpaceChanged();
 		executorService.shutdownNow();
 		executorService = Executors.newSingleThreadScheduledExecutor();
 		forwardBuffer.getBuffer().clear();
@@ -204,18 +209,42 @@ public abstract class AbstractBufferedDataProcessing extends AbstractDataProcess
 	}
 	
 	@Override
-	public void suspend() throws InterruptedException {
-		suspend.acquire();
+	public void awaitQueueSpace() throws InterruptedException {
+		// C17: 4.7.3.2.2.3, reading stops while the Input Queue cannot take a
+		// forward buffer of maximum size; the former semaphore was never released
+		synchronized (queueSpace) {
+			// an empty queue that still cannot take a maximum forward buffer is a
+			// configuration against 4.7.3.2.1.3; reading goes on then
+			while (!terminated && getState().isActive() && isDataQueued() && !isSufficientSpaceAvailable()) {
+				queueSpace.wait();
+			}
+		}
 	}
-	
+
+	/**
+	 * A data unit left the Input Queue, or the procedure stopped: a reading
+	 * suspended in complete transfer mode checks again.
+	 */
+	protected void queueSpaceChanged() {
+		synchronized (queueSpace) {
+			queueSpace.notifyAll();
+		}
+	}
+
 	@Override
-	public void resume() {
-		suspend.release();
+	public void setState(State<? extends IStatefulProcedureInternal> state) {
+		super.setState(state);
+		queueSpaceChanged();
 	}
-	
+
 	private void cancelLatencyTimer(IProcessData processData) {
-		if (getDataTransferMode() == DataTransferMode.TIMELY && getProcessingLatencyLimit().getValue() != 0) {
-			latencyTimers.remove(processData).cancel(true);
+		// C18: a data unit without a timer (complete mode, latency limit zero,
+		// queued before a change) has nothing to cancel
+		if (processData != null) {
+			ScheduledFuture<?> timer = latencyTimers.remove(processData);
+			if (timer != null) {
+				timer.cancel(false);
+			}
 		}
 	}
 	
@@ -223,6 +252,7 @@ public abstract class AbstractBufferedDataProcessing extends AbstractDataProcess
 	protected IProcessData fetch() {
 		IProcessData processData = super.fetch();
 		cancelLatencyTimer(processData);
+		queueSpaceChanged();
 		return processData;
 	}
 
@@ -230,6 +260,7 @@ public abstract class AbstractBufferedDataProcessing extends AbstractDataProcess
 	protected IProcessData fetchBlocking() throws InterruptedException {
 		IProcessData processData = super.fetchBlocking();
 		cancelLatencyTimer(processData);
+		queueSpaceChanged();
 		return processData;
 	}
 
@@ -237,6 +268,7 @@ public abstract class AbstractBufferedDataProcessing extends AbstractDataProcess
 	public IProcessData fetchAndProcess() {
 		IProcessData processData = super.fetchAndProcess();
 		cancelLatencyTimer(processData);
+		queueSpaceChanged();
 		return processData;
 	}
 
@@ -244,16 +276,19 @@ public abstract class AbstractBufferedDataProcessing extends AbstractDataProcess
 	public IProcessData fetchAndProcessBlocking() throws InterruptedException {
 		IProcessData processData = super.fetchAndProcessBlocking();
 		cancelLatencyTimer(processData);
+		queueSpaceChanged();
 		return processData;
 	}
 
 	@Override
 	public void removeFromQueue(IProcessData processData) {
-		latencyTimers.remove(processData).cancel(true);
+		cancelLatencyTimer(processData);
 		super.removeFromQueue(processData);
+		queueSpaceChanged();
 	}
 
 	private void delayedRemoval(IProcessData processData) {
+		// 4.7.3.2.2.11: discarded if processing has not started when the timer expires
 		latencyTimers.put(processData, executorService.schedule(() -> removeFromQueue(processData),
 				getProcessingLatencyLimit().getValue(), TimeUnit.MILLISECONDS));
 	}
@@ -287,25 +322,31 @@ public abstract class AbstractBufferedDataProcessing extends AbstractDataProcess
 	
 	@Override
 	public void discardOldestUnit() {
-		fetch();
+		discardOldestUnits(1);
 	}
 	
 	@Override
 	public void discardOldestUnits(int size) {
-		for (int i = 0; i < size; i++) {
-			fetch();
+		for (int i = 0; i < size && isDataQueued(); i++) {
+			discarded(fetch());
 		}
 	}
-	
+
+	/**
+	 * A data unit left the Input Queue without being processed (timely mode,
+	 * the queue overflowed). Derived procedures that count queued data units
+	 * override it.
+	 * 
+	 * @param processData the discarded PROCESS-DATA invocation
+	 */
+	protected void discarded(IProcessData processData) {
+		// nothing by default
+	}
+
 	@Override
-	public synchronized void completeProcessing(IProcessData processData) {
-		super.completeProcessing(processData);
-		if (readingSuspended) {
-			if (isSufficientSpaceAvailable()) {
-				readingSuspended = false;
-				resume();
-			}
-		}
+	public boolean acceptProcessData(IProcessData processData) {
+		// a derived procedure checks the data unit here, see 922.3-B-1 5.5.3
+		return true;
 	}
 	
 	@Override
@@ -323,6 +364,8 @@ public abstract class AbstractBufferedDataProcessing extends AbstractDataProcess
 		notify.setEventName(event.getName());
 		notify.setEventValue(event.getValue());
 		notify.setEventTime(event.getTime());
+		// C19: the Data Processing extension of every NOTIFY (921.1-B-2, 4.6.4.2.2)
+		notify.setInvocationExtension(encodeNotifyInvocationExtension(false));
 
 		getState().process(notify);
 	}

@@ -67,11 +67,11 @@ public class SIIDConfigurationParameter extends AbstractConfigurationParameter {
 		intParameterValue.getIntegerParameterValues().add((long) serviceInstanceIdentifier.getServiceInstanceNumber());
 		qualifiedValue.getParameterValues().add(intParameterValue);
 
+		// C6: PACserviceInstanceIdType is ServiceInstanceIdentifier (F3.16)
+		qualifiedValue.setIssue2Value(Issue2ParameterValues.of(getOid(),
+				serviceInstanceIdentifier.encode(new b2.ccsds.csts.service.instance.id.ServiceInstanceIdentifier())));
 		qualifiedParameter.getQualifiedValues().add(qualifiedValue);
 
-		// C6: PACserviceInstanceIdType is ServiceInstanceIdentifier (F3.16)
-		qualifiedParameter.setIssue2QualifiedValues(Issue2ParameterValues.qualified(Issue2ParameterValues.of(getOid(),
-				serviceInstanceIdentifier.encode(new b2.ccsds.csts.service.instance.id.ServiceInstanceIdentifier()))));
 		return qualifiedParameter;
 	}
 

@@ -41,12 +41,18 @@ public class ActiveProcessing extends State<ISequenceControlledDataProcessingInt
 				procedure.setDiagnostics(new SeqControlledDataProcDiagnostics(SeqControlledDataProcDiagnosticsType.INCONSISTENT_TIME_RANGE));
 				processData.setDiagnostic(procedure.encodeProcessDataDiagnosticExt());
 				processData.setReturnExtension(procedure.encodeProcessDataNegReturnExtension());
+			} else if (procedure.isLateData()) {
+				// C10: 4.8.4.2.7.1 f
+				procedure.setDiagnostics(new SeqControlledDataProcDiagnostics(SeqControlledDataProcDiagnosticsType.LATE_DATA));
+				processData.setDiagnostic(procedure.encodeProcessDataDiagnosticExt());
+				processData.setReturnExtension(procedure.encodeProcessDataNegReturnExtension());
 			} else if (procedure.isQueueFull()) {
 				// verify if the queue is not full
 				procedure.setDiagnostics(new SeqControlledDataProcDiagnostics(SeqControlledDataProcDiagnosticsType.UNABLE_TO_STORE));
 				processData.setDiagnostic(procedure.encodeProcessDataDiagnosticExt());
 				processData.setReturnExtension(procedure.encodeProcessDataNegReturnExtension());
 			} else {
+				procedure.acceptDataUnitId(processData);
 				processData.setPositiveResult();
 				processData.setReturnExtension(procedure.encodeProcessDataPosReturnExtension());
 				procedure.getEarliestDataProcessingTimeMap().put(processData, procedure.getEarliestDataProcessingTime());
@@ -65,12 +71,17 @@ public class ActiveProcessing extends State<ISequenceControlledDataProcessingInt
 		} else if (operation.getType() == OperationType.EXECUTE_DIRECTIVE) {
 			IExecuteDirective executeDirective = (IExecuteDirective) operation;
 			if (executeDirective.getDirectiveIdentifier().equals(OIDs.pSCDPresetDirective)) {
+				Long nextDataUnitId = ResetQualifier.of(procedure, executeDirective);
+				if (nextDataUnitId == null) {
+					return procedure.forwardAcknowledgementToProxy(executeDirective);
+				}
 				executeDirective.setPositiveResult();
 				procedure.forwardAcknowledgementToProxy(executeDirective);
 				try {
 					procedure.reset();
-					procedure.setFirstDataUnitId(executeDirective.getDirectiveQualifier().getValues().getValues().get(0).getIntegerParameterValues().get(0));
+					procedure.setFirstDataUnitId(nextDataUnitId);
 				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
 					return CstsResult.FAILURE;
 				}
 			} else {

@@ -123,4 +123,14 @@ public interface ISequenceControlledDataProcessing extends IDataProcessing {
 	 */
 	CstsResult requestReset();
 
+	/**
+	 * Requests a reset of data processing, after which the provider accepts
+	 * the given data-unit-id in the next PROCESS-DATA invocation (921.1-B-2,
+	 * 4.8.4.4.3.1).
+	 * 
+	 * @param nextDataUnitId the data-unit-id of the next PROCESS-DATA
+	 * @return the result of the request
+	 */
+	CstsResult requestReset(long nextDataUnitId);
+
 }

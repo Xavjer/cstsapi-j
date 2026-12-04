@@ -40,10 +40,11 @@ public class EE_APIPX_Registry {
       */
      public synchronized Result registerPort(IServiceInstanceIdentifier psiid, String portId,
                Reference<Integer> regId) {
-          // check if the siid is registered
-          if (this.eeAPIPXRegCard.contains(psiid)) {
-               return Result.SLE_E_DUPLICATE;
-          }
+          // A service instance identifier may be registered again while its
+          // previous registration is still being released (an application that
+          // stops and starts again); the newest registration receives the BINDs,
+          // see getLink. (The former check compared reg cards with the siid and
+          // never found a duplicate.)
 
           // insert a new regcard
           int regCardId = this.sequencer.incrementAndGet();
@@ -85,49 +86,31 @@ public class EE_APIPX_Registry {
      /**
       * Set the reference of the link used for the service instance.
       */
-     public synchronized Result setLink(EE_APIPX_Link plink, IServiceInstanceIdentifier psiid) {
-          // check if the reg card is registered
-          EE_APIPX_RegCard theRegCard = null;
-
-          // iterate on the list and check if it contains the regId with the
-          // required siid
-          for (Iterator<EE_APIPX_RegCard> it = this.eeAPIPXRegCard.iterator(); it.hasNext();) {
-               theRegCard = it.next();
-               if (theRegCard.getSiid().equals(psiid)) {
-                    break;
+     public synchronized Result setLink(EE_APIPX_Link plink, int regId) {
+          // C15: the reg card of this registration; by siid the link went to an
+          // earlier card of the same siid, or to the last card when none matched
+          for (EE_APIPX_RegCard theRegCard : this.eeAPIPXRegCard) {
+               if (theRegCard.getRegCardId() == regId) {
+                    theRegCard.setLink(plink);
+                    return Result.S_OK;
                }
           }
-
-          if (theRegCard == null) {
-               return Result.E_FAIL;
-          }
-
-          theRegCard.setLink(plink);
-
-          return Result.S_OK;
+          return Result.E_FAIL;
      }
 
      /**
       * Return the reference of the link used for the service instance.
       */
      public synchronized EE_APIPX_Link getLink(IServiceInstanceIdentifier psiid) {
-          // check if the reg card is registered
-          EE_APIPX_RegCard theRegCard = null;
-
-          // iterate on the list and check if it contains the regId with the
-          // required siid
-          for (Iterator<EE_APIPX_RegCard> it = this.eeAPIPXRegCard.iterator(); it.hasNext();) {
-               theRegCard = it.next();
+          // C15: the newest registration of the siid, null when there is none
+          // (not the link of the last card of any siid)
+          EE_APIPX_Link link = null;
+          for (EE_APIPX_RegCard theRegCard : this.eeAPIPXRegCard) {
                if (theRegCard.getSiid().equals(psiid)) {
-                    break;
+                    link = theRegCard.getLink();
                }
           }
-
-          if (theRegCard != null) {
-               return theRegCard.getLink();
-          }
-
-          return null;
+          return link;
      }
 
      /**
@@ -135,34 +118,20 @@ public class EE_APIPX_Registry {
       * The port is not registered. E_FAIL The de registration fails due to a further
       * unspecified error.
       */
-     public synchronized Result deregisterPort(EE_APIPX_Link pLink, Reference<String> portId) {
-          // check if the reg card is registered
+     public synchronized Result deregisterPort(EE_APIPX_Link pLink, List<String> portIds) {
+          // C15: the registrations made over this link, and only those; a card
+          // without a link belongs to a registration in progress on another link,
+          // removing it unregistered the port of another service instance
           boolean isRegistered = false;
-
-          // iterate on the list and check if it contains the regId
           for (Iterator<EE_APIPX_RegCard> it = this.eeAPIPXRegCard.iterator(); it.hasNext();) {
-
                EE_APIPX_RegCard theRegCard = it.next();
-               EE_APIPX_Link currentLink = theRegCard.getLink();
-               if (currentLink != null) {
-                    if (currentLink.equals(pLink)) {
-                         isRegistered = true;
-                         portId.setReference(theRegCard.getPortId());
-                         it.remove();
-                         break;
-                    }
-               } else {
-                    LOGGER.warning("There was an unclean EE_APIPX_RegCard with null-link, it is removed");
+               if (theRegCard.getLink() != null && theRegCard.getLink().equals(pLink)) {
+                    isRegistered = true;
+                    portIds.add(theRegCard.getPortId());
                     it.remove();
                }
-
           }
-
-          if (!isRegistered) {
-               return Result.SLE_E_UNKNOWN;
-          }
-
-          return Result.S_OK;
+          return isRegistered ? Result.S_OK : Result.SLE_E_UNKNOWN;
      }
 
      /**
@@ -176,7 +145,7 @@ public class EE_APIPX_Registry {
           // iterate on the list and check if it contains the regId
           for (Iterator<EE_APIPX_RegCard> it = this.eeAPIPXRegCard.iterator(); it.hasNext();) {
                theRegCard = it.next();
-               if (theRegCard.getLink().equals(pLink)) {
+               if (pLink.equals(theRegCard.getLink())) {
                     sii = theRegCard.getSiid();
                     return sii;
                }

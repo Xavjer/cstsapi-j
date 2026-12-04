@@ -99,9 +99,10 @@ public class BufferedDataProcessingCodecB2 {
 			notify.decodeNotifyInvocation(pdu.getNotifyInvocation());
 			operation = notify;
 		} else if (pdu.getForwardBuffer() != null) {
-			if (bufferedDataProcessing.getForwardBuffer() == null) {
-				bufferedDataProcessing.setForwardBuffer(bufferedDataProcessing.createForwardBuffer());
-			}
+			// C16: a forward buffer of its own for every FORWARD-BUFFER PDU; the
+			// shared one kept the invocations of the earlier buffers, which were
+			// queued again with every later buffer
+			bufferedDataProcessing.setForwardBuffer(bufferedDataProcessing.createForwardBuffer());
 			for (ProcessDataInvocation processDataInvocation : pdu.getForwardBuffer().getProcessDataInvocation()) {
 				IProcessData processData = bufferedDataProcessing.createProcessData();
 				processData.decodeProcessDataInvocation(processDataInvocation);

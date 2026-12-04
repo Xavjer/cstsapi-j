@@ -9,9 +9,20 @@ public interface IBufferedDataProcessingInternal extends IBufferedDataProcessing
 
 	boolean isSufficientSpaceAvailable();
 
-	void suspend() throws InterruptedException;
-	
-	void resume();
+	/**
+	 * Complete transfer mode: returns when the Input Queue can take a forward
+	 * buffer of maximum size, or the procedure is no longer active.
+	 * 
+	 * @throws InterruptedException if interrupted while waiting
+	 */
+	void awaitQueueSpace() throws InterruptedException;
+
+	/**
+	 * @param processData a PROCESS-DATA invocation received while active
+	 * @return whether it goes to the Input Queue; a derived procedure refuses
+	 *         data units it cannot accept and reports them itself
+	 */
+	boolean acceptProcessData(IProcessData processData);
 
 	void queueProcessData(Collection<IProcessData> buffer);
 

@@ -28,8 +28,13 @@ public class ActiveLocked extends State<ISequenceControlledDataProcessingInterna
 		ISequenceControlledDataProcessingInternal procedure = getProcedure();
 		if (operation.getType() == OperationType.CONFIRMED_PROCESS_DATA) {
 			IConfirmedProcessData processData = (IConfirmedProcessData) operation;
-			procedure.setDiagnostics(new SeqControlledDataProcDiagnostics(SeqControlledDataProcDiagnosticsType.SERVICE_INSTANCE_LOCKED));
+			// C10: 4.8.4.2.7.1 a and b, and the expected data-unit-id in the return
+			procedure.setDiagnostics(new SeqControlledDataProcDiagnostics(
+					procedure.getServiceInstance().getProductionState() == ProductionState.HALTED
+							? SeqControlledDataProcDiagnosticsType.UNABLE_TO_PROCESS
+							: SeqControlledDataProcDiagnosticsType.SERVICE_INSTANCE_LOCKED));
 			processData.setDiagnostic(procedure.encodeProcessDataDiagnosticExt());
+			processData.setReturnExtension(procedure.encodeProcessDataNegReturnExtension());
 			return procedure.forwardReturnToProxy(processData);
 		} else if (operation.getType() == OperationType.STOP) {
 			IStop stop = (IStop) operation;
@@ -40,13 +45,20 @@ public class ActiveLocked extends State<ISequenceControlledDataProcessingInterna
 		} else if (operation.getType() == OperationType.EXECUTE_DIRECTIVE) {
 			IExecuteDirective executeDirective = (IExecuteDirective) operation;
 			if (executeDirective.getDirectiveIdentifier().equals(OIDs.pSCDPresetDirective)) {
+				Long nextDataUnitId = ResetQualifier.of(procedure, executeDirective);
+				if (nextDataUnitId == null) {
+					return procedure.forwardAcknowledgementToProxy(executeDirective);
+				}
 				executeDirective.setPositiveResult();
 				procedure.forwardAcknowledgementToProxy(executeDirective);
 				try {
 					procedure.reset();
 				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
 					return CstsResult.FAILURE;
 				}
+				// C9: 4.8.3.8 e, also when the reset leaves the locked state
+				procedure.setFirstDataUnitId(nextDataUnitId);
 				procedure.setState(new ActiveProcessing(procedure));
 			} else {
 				executeDirective.setNegativeResult();

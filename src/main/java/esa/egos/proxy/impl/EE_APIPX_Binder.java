@@ -243,15 +243,17 @@ public class EE_APIPX_Binder implements IBinder
 
     public Result deregisterPort(EE_APIPX_Link plink)
     {
-    	Reference<String> portId = new Reference<String>();
-        portId.setReference("");
+        List<String> portIds = new ArrayList<String>();
         this.eeMutex.lock();
-        Result res = this.eeAPIPXRegistry.deregisterPort(plink, portId);
+        Result res = this.eeAPIPXRegistry.deregisterPort(plink, portIds);
         if (res == Result.S_OK)
         {
-            if (this.eeAPIPXRegistry.getPortRegistrationCount(portId.getReference()) == 0)
+            for (String portId : portIds)
             {
-                this.eeAPIPXListener.stopListen(portId.getReference());
+                if (this.eeAPIPXRegistry.getPortRegistrationCount(portId) == 0)
+                {
+                    this.eeAPIPXListener.stopListen(portId);
+                }
             }
             cleanupAssocPxy();
         }
@@ -274,10 +276,10 @@ public class EE_APIPX_Binder implements IBinder
         return pLink;
     }
 
-    public void setLink(EE_APIPX_Link plink, IServiceInstanceIdentifier psiid)
+    public void setLink(EE_APIPX_Link plink, int regId)
     {
         this.eeMutex.lock();
-        this.eeAPIPXRegistry.setLink(plink, psiid);
+        this.eeAPIPXRegistry.setLink(plink, regId);
         this.eeMutex.unlock();
     }
 

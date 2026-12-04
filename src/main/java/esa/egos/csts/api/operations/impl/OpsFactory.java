@@ -2,6 +2,7 @@ package esa.egos.csts.api.operations.impl;
 
 import esa.egos.csts.api.operations.IBind;
 import esa.egos.csts.api.operations.IExecuteDirective;
+import esa.egos.csts.api.operations.IConfirmedProcessData;
 import esa.egos.csts.api.operations.IGet;
 import esa.egos.csts.api.operations.INotify;
 import esa.egos.csts.api.operations.IPeerAbort;
@@ -76,6 +77,14 @@ public class OpsFactory {
 		switch (sfwVersion) {
 		case B1: return new esa.egos.csts.api.operations.impl.b1.ProcessData();
 		case B2: return new esa.egos.csts.api.operations.impl.b2.ProcessData();
+		default: return null;
+		}
+	}
+	
+	public static IConfirmedProcessData createConfirmedProcessData(SfwVersion sfwVersion) {
+		switch (sfwVersion) {
+		case B1: return new esa.egos.csts.api.operations.impl.b1.ConfirmedProcessData();
+		case B2: return new esa.egos.csts.api.operations.impl.b2.ConfirmedProcessData();
 		default: return null;
 		}
 	}

@@ -70,6 +70,18 @@ public class IntegerConfigurationParameter extends AbstractConfigurationParamete
 	}
 
 	/**
+	 * Changes the value maintained by the procedure itself, without the checks and
+	 * the change notification of {@link #setValue(long)}: for a procedure that
+	 * changes several parameters at once and notifies the change itself.
+	 * 
+	 * @param value the new value
+	 */
+	public synchronized void update(long value) {
+		this.value = value;
+		setConfigured(true);
+	}
+
+	/**
 	 * Sets the value.
 	 * 
 	 * @param value the value
@@ -87,8 +99,6 @@ public class IntegerConfigurationParameter extends AbstractConfigurationParamete
 	public QualifiedParameter toQualifiedParameter() {
 		QualifiedParameter qualifiedParameter = new QualifiedParameter(getName());
 		qualifiedParameter.getQualifiedValues().add(toQualifiedValues());
-		qualifiedParameter.setIssue2QualifiedValues(
-				Issue2ParameterValues.qualified(Issue2ParameterValues.ofInteger(getOid(), value)));
 		return qualifiedParameter;
 	}
 
@@ -103,7 +113,8 @@ public class IntegerConfigurationParameter extends AbstractConfigurationParamete
 		ParameterValue parameterValue = new ParameterValue(ParameterType.UNSIGNED_INTEGER);
 		parameterValue.getIntegerParameterValues().add(value);
 		qualifiedValue.getParameterValues().add(parameterValue);
-		return qualifiedValue;
+		// C6: the parameter's own type in issue 2 (F3.16)
+		return qualifiedValue.setIssue2Value(Issue2ParameterValues.ofInteger(getOid(), value));
 	}
 
 }

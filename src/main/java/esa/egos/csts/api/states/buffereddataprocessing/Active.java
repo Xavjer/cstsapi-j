@@ -1,5 +1,9 @@
 package esa.egos.csts.api.states.buffereddataprocessing;
 
+import java.util.Collection;
+import java.util.List;
+import java.util.Collections;
+import java.util.ArrayList;
 import esa.egos.csts.api.diagnostics.PeerAbortDiagnostics;
 import esa.egos.csts.api.enumerations.DataTransferMode;
 import esa.egos.csts.api.enumerations.OperationType;
@@ -20,66 +24,65 @@ public class Active extends State<IBufferedDataProcessingInternal> {
 	}
 
 	@Override
-	public synchronized CstsResult process(IOperation operation) {
+	public CstsResult process(IOperation operation) {
 		IBufferedDataProcessingInternal procedure = getProcedure();
-		if (operation.getType() == OperationType.PROCESS_DATA) {
-			IProcessData processData = (IProcessData) operation;
-			if (procedure.getDataTransferMode() == DataTransferMode.TIMELY) {
-				if (!procedure.isSufficientSpaceAvailable(1)) {
-					procedure.discardOldestUnit();
+		if (operation.getType() == OperationType.PROCESS_DATA || operation.getType() == OperationType.FORWARD_BUFFER) {
+			List<IProcessData> received;
+			if (operation.getType() == OperationType.FORWARD_BUFFER) {
+				Collection<IProcessData> buffer = ((IForwardBuffer) operation).getBuffer();
+				// C16: 4.7.3.2.1.4, the limit is the maximum forward buffer size,
+				// not the Input Queue size
+				if (buffer.size() > procedure.getMaximumForwardBufferSize().getValue()) {
+					procedure.raisePeerAbort(PeerAbortDiagnostics.FORWARD_BUFFER_TOO_LARGE);
+					return CstsResult.ABORTED;
 				}
-			} else if (procedure.getDataTransferMode() == DataTransferMode.COMPLETE) {
-				if (!procedure.isSufficientSpaceAvailable()) {
-					try {
-						procedure.suspend();
-					} catch (InterruptedException e) {
-						return CstsResult.FAILURE;
-					}
-				}
-			}
-			procedure.queueProcessData(processData);
-			return CstsResult.SUCCESS;
-		} else if (operation.getType() == OperationType.FORWARD_BUFFER) {
-			IForwardBuffer forwardBuffer = (IForwardBuffer) operation;
-			int bufferSize = forwardBuffer.getBuffer().size();
-			if (bufferSize > procedure.getInputQueueSize().getValue()) {
-				procedure.raisePeerAbort(PeerAbortDiagnostics.FORWARD_BUFFER_TOO_LARGE);
-				return CstsResult.ABORTED;
-			}
-			if (procedure.getDataTransferMode() == DataTransferMode.TIMELY) {
-				if (!procedure.isSufficientSpaceAvailable(bufferSize)) {
-					procedure.discardOldestUnits(bufferSize);
-				}
-			} else if (procedure.getDataTransferMode() == DataTransferMode.COMPLETE) {
-				if (!procedure.isSufficientSpaceAvailable()) {
-					try {
-						procedure.suspend();
-					} catch (InterruptedException e) {
-						return CstsResult.FAILURE;
-					}
-				}
-			}
-			procedure.queueProcessData(forwardBuffer.getBuffer());
-			return CstsResult.SUCCESS;
-		} else if (operation.getType() == OperationType.NOTIFY) {
-			INotify notify = (INotify) operation;
-			if (notify.getEventName().getOid().equals(OIDs.pDPconfigurationChange)
-					|| notify.getEventName().getOid().equals(OIDs.pDPdataProcessingCompleted)
-					|| notify.getEventName().getOid().equals(OIDs.svcProductionStatusChangeVersion1)
-					|| notify.getEventName().getOid().equals(OIDs.svcProductionConfigurationChangeVersion1)) {
-				return procedure.forwardInvocationToProxy(notify);
+				received = new ArrayList<>(buffer);
 			} else {
-				throw new RuntimeException("Unknown Event Identifier for NOTIFY: " + notify);
+				received = Collections.singletonList((IProcessData) operation);
 			}
-		} else if (operation.getType() == OperationType.STOP) {
-			IStop stop = (IStop) operation;
-			stop.setPositiveResult();
-			procedure.setState(new Inactive(procedure));
-			getProcedure().forwardInvocationToApplication(stop);
-			return getProcedure().forwardReturnToProxy(stop);
-		} else {
-			procedure.raiseProtocolError();
-			return CstsResult.PROTOCOL_ERROR;
+			synchronized (this) {
+				List<IProcessData> accepted = new ArrayList<>(received.size());
+				for (IProcessData processData : received) {
+					if (procedure.acceptProcessData(processData)) {
+						accepted.add(processData);
+					}
+				}
+				if (procedure.getDataTransferMode() == DataTransferMode.TIMELY) {
+					// C17: 4.7.3.2.2.4, discard as many of the oldest as needed, not
+					// as many as were received
+					long free = procedure.getInputQueueSize().getValue() - procedure.getQueueSize();
+					if (accepted.size() > free) {
+						procedure.discardOldestUnits((int) (accepted.size() - free));
+					}
+				}
+				procedure.queueProcessData(accepted);
+			}
+			if (procedure.getDataTransferMode() == DataTransferMode.COMPLETE) {
+				// C17: 4.7.3.2.2.3, stop reading until a maximum forward buffer fits;
+				// waiting outside the lock of this state lets production notify
+				try {
+					procedure.awaitQueueSpace();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					return CstsResult.FAILURE;
+				}
+			}
+			return CstsResult.SUCCESS;
+		}
+		synchronized (this) {
+			if (operation.getType() == OperationType.NOTIFY) {
+				// C19: the events of a derived procedure are notified as well
+				return procedure.forwardInvocationToProxy(operation);
+			} else if (operation.getType() == OperationType.STOP) {
+				IStop stop = (IStop) operation;
+				stop.setPositiveResult();
+				procedure.setState(new Inactive(procedure));
+				getProcedure().forwardInvocationToApplication(stop);
+				return getProcedure().forwardReturnToProxy(stop);
+			} else {
+				procedure.raiseProtocolError();
+				return CstsResult.PROTOCOL_ERROR;
+			}
 		}
 	}
 

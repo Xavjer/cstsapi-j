@@ -1,0 +1,784 @@
+-- CCSDS 922.3-B-1, Cross Support Transfer Service - Forward Frame Service, April 2021:
+-- annexes B (object identifiers), C (Sequence-Controlled Frame Data Processing PDUs), D (Buffered
+-- Frame Data Processing PDUs), E (Master Throw Event PDUs) and F (procedure parameters, events
+-- and directives), as published. Corrected: comment lines the book wraps without comment marks, and the
+-- export list of annex F naming PFDPnumberDataUnitsProcessedType twice instead of
+-- PBFDPnumberDataUnitsProcessedType once. Left as published: pBFDPdataUnitId (annex D, the
+-- identifier of the event value) and pBFDPframeTooLong (annex F) have the same value
+-- {bfdpEventsId 1}.
+
+CCSDS-FORWARD-FRAME-OBJECT-IDENTIFIERS
+{ iso(1) identified-organization(3) standards-producing-organization(112)
+ccsds(4) css(4) csts(1) services(2) forwardFrame(3)
+forwardFrameServiceModules(4) object-identifiers(1) version (1)
+}
+
+DEFINITIONS
+IMPLICIT TAGS
+::= BEGIN
+
+EXPORTS   bfdpDirectivesId
+,         bfdpEventsId
+,         bfdpExtendedOpsParam
+,         bfdpExtendedProcParam
+,         forwardFrameDerivedServices
+,         forwardFrameExtendedServiceParameters
+,         forwardFrameServiceProcedures
+,         masterThrowEventDirectivesId
+,         masterThrowEventEventsId
+,         masterThrowEventExtendedOpsParam
+,         masterThrowEventExtendedProcParam
+,         scfdpExtendedOpsParam
+,         scfdpExtendedProcParam
+,         scfdpEventsId
+,         scfdpDirectivesId
+;
+
+IMPORTS   crossSupportFunctionalities
+,         services
+          FROM CCSDS-CSTS-OBJECT-IDENTIFIERS
+
+          BufferSize
+,         IntUnsigned
+          FROM CCSDS-CSTS-COMMON-TYPES
+;
+
+-- **********************************************************
+
+-- Root Object Identifiers of the Service
+
+forwardFrame   OBJECT IDENTIFIER ::=   {services 3}
+forwardFrameDerivedServices   OBJECT IDENTIFIER ::= {forwardFrame 1}
+forwardFrameExtendedServiceParameters OBJECT IDENTIFIER     ::=
+                                       {forwardFrame 2}
+forwardFrameServiceProcedures OBJECT IDENTIFIER ::=
+{forwardFrame 3}
+forwardFrameServiceModules    OBJECT IDENTIFIER ::= {forwardFrame 4}
+
+-- **********************************************************
+-- Procedure Type Identifiers
+sequenceControlledFrameDataProcessing OBJECT IDENTIFIER
+                                    ::= {forwardFrameServiceProcedures 1}
+scfdpExtendedOpsParam                  OBJECT IDENTIFIER
+                              ::= {sequenceControlledFrameDataProcessing 1}
+scfdpExtendedProcParam                 OBJECT IDENTIFIER
+                              ::= {sequenceControlledFrameDataProcessing 2}
+scfdpEventsId                       OBJECT IDENTIFIER
+                              ::= {sequenceControlledFrameDataProcessing 3}
+scfdpDirectivesId                OBJECT IDENTIFIER
+                              ::= {sequenceControlledFrameDataProcessing 4}
+
+bufferedFrameDataProcessing   OBJECT IDENTIFIER
+                                 ::= {forwardFrameServiceProcedures 2}
+bfdpExtendedOpsParam                OBJECT IDENTIFIER
+                        ::= {bufferedFrameDataProcessing 1}
+bfdpExtendedProcParam                  OBJECT IDENTIFIER
+                        ::= {bufferedFrameDataProcessing 2}
+bfdpEventsId                  OBJECT IDENTIFIER
+                        ::= {bufferedFrameDataProcessing 3}
+bfdpDirectivesId                 OBJECT IDENTIFIER
+                        ::= {bufferedFrameDataProcessing 4}
+
+masterThrowEvent  OBJECT IDENTIFIER
+                            ::= {forwardFrameServiceProcedures 3}
+masterThrowEventExtendedOpsParam                 OBJECT IDENTIFIER
+                        ::= {masterThrowEvent 1}
+masterThrowEventExtendedProcParam                OBJECT IDENTIFIER
+                        ::= {masterThrowEvent 2}
+masterThrowEventEventsId                   OBJECT IDENTIFIER
+                        ::= {masterThrowEvent 3}
+masterThrowEventDirectivesId                  OBJECT IDENTIFIER
+                         ::= {masterThrowEvent 4}
+
+-- **********************************************************
+-- Object Identifiers and Data Types of the FF-CSTS Provider
+-- FR type
+
+-- The Object Identifiers of the FF-CSTS Provider FR type
+-- are specified and registered in the SANA Functional Resources registry
+-- (reference [4]) under the crossSupportFunctionalities subtree.
+-- The root of the FF-CSTS Provider FR type OID has the
+-- classifier ffCstsProvider.
+-- All parameters of the FF-CSTS Provider FR shall be
+-- registered under the node of the ffCstsProvider subtree that has the
+-- Object Identifier {ffCstsProvider 1}.These include,but are not limited
+-- to, the service management parameters and read-only functional resource
+-- parameters specified in 4.8 and 5.8:
+-- All events of the FF-CSTS Provider FR shall be
+-- registered under the node of the ffCstsProvider subtree that has the
+-- Object Identifier {ffCstsProvider 2}.
+-- All directives of the FF-CSTS Provider FR shall be
+-- registered under the node of the ffCstsProvider subtree that has the
+-- Object Identifier {ffCstsProvider 3}.
+
+END
+
+CCSDS-SEQUENCE-CONTROLLED-FRAME-DATA-PROCESSING-PDUS
+{ iso(1) identified-organization(3) standards-producing-organization(112)
+ccsds(4) css(4) csts(1) services(2) forwardFrame(3)
+forwardFrameServiceModules(4) extensions(2)
+sequenceControlledFrameDataProcessingPdus(1) version (1)
+}
+
+DEFINITIONS
+IMPLICIT TAGS
+::=   BEGIN
+
+EXPORTS   SequContrFrameDataProcProcDataDiagnosticExt
+,         SequContrFrameDataProcStartInvocExt
+,         SequenceControlledFrameDataProcessingPdu
+;
+
+IMPORTS   AdditionalText
+,         Embedded
+,         Extended
+,         IntUnsigned
+          FROM CCSDS-CSTS-COMMON-TYPES
+
+-- CCSDS-CSTS-COMMON-TYPES is defined in F3.3 of the
+-- CSTS SFW (reference [1]).
+
+          SequContrDataProcessingPdu
+          FROM CCSDS-CSTS-SEQUENCE-CONTROLLED-DATA-PROCESSING-PDUS
+
+-- CCSDS-CSTS-SEQUENCE-CONTROLLED-DATA-PROCESSING-PDUS is defined in F3.10
+-- of the CSTS SFW (reference [1]).
+
+          scfdpExtendedOpsParam
+          FROM CCSDS-FORWARD-FRAME-OBJECT-IDENTIFIERS
+;
+
+-- The Sequence-Controlled Frame Data Processing procedure is derived from
+-- the CSTS SFW Sequence-Controlled Data Processing procedure, which
+-- in turn is derived from the Data Processing procedure. Its PDU
+-- is cast as the type of the PDU defined in the Sequence-Controlled Frame
+-- Data Processing procedure:
+-- SequContrDataProcessingPdu type defined in the
+-- CCSDS-CSTS-SEQUENCE-CONTROLLED-DATA-PROCESSING-PDUS module
+-- (F3.10) of the CSTS SFW (reference [1]).
+
+SequenceControlledFrameDataProcessingPdu ::= SequContrDataProcessingPdu
+
+-- *****
+-- START Invocation
+-- The parent Sequence-Controlled Data Processing procedure START
+-- invocation is extended with the sequContrFrameInputQueueSize parameter
+-- from the 'SequContrFrameDataProcStartInvocExt extension type.
+-- This extension is defined by 'StartInvocation':
+-- 'startInvocationExtension': 'scdpStartInvocExt':
+-- 'SequContrDataProcStartInvocExt':
+-- 'sequContrDataProcStartInvocExtExtension':
+-- 'SequContrFrameDataProcStartInvocExt'.
+
+-- 'StartInvocation': 'startInvocationExtension': 'scdpStartInvocExt':
+-- 'SequContrDataProcStartInvocExt':
+-- 'sequContrDataProcStartInvocExtExtension':
+-- 'SequContrFrameDataProcStartInvocExt':
+-- 'sequContrFrameDataProcStartInvocExtExtension' shall be set to
+-- 'notUsed'.
+
+SequContrFrameDataProcStartInvocExt ::=      SEQUENCE
+   { sequContrFrameInputQueueSize         CHOICE
+      { unchanged       [0]         NULL
+      , modify          [1]         IntUnsigned
+      }
+   , sequContrFrameDataProcStartInvocExtExtension     Extended
+   }
+
+sequContrFrameDataProcStartInvocExt
+               OBJECT IDENTIFIER ::=   {scfdpExtendedOpsParam     1}
+
+-- START return
+-- The START positive return does not extend StartReturn; that is,
+-- 'StartReturn': 'StandardReturnHeader': 'result': 'positive' shall be set
+-- to 'notUsed'.
+
+-- The START negative return does not extend StartReturn; that is,
+-- 'StartReturn': 'StandardReturnHeader': 'result': 'negative':
+-- 'negExtension' shall be set to 'notUsed'.
+
+-- The START negative return makes use of: (a) one of the common
+-- diagnostics of 'StandardReturnHeader': 'result': 'negative':
+-- 'diagnostic': 'Diagnostic' (see 3.3.2.7 and F3.3 of reference [1])
+-- except 'diagnosticExtension'; or (b) one of the additional values
+-- specified by 'StartReturn': 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'startDiagnosticExt': 'StartDiagnosticExt' in F3.4 of reference [1]
+-- except 'startDiagnosticExtExtension'.
+
+-- *****
+-- STOP Invocation
+-- The STOP invocation is not extended; that is, 'StopInvocation':
+-- 'stopInvocationExtension' shall be set to 'notUsed'.
+
+-- STOP return
+-- The STOP positive return does not extend StopReturn; that is,
+-- 'StopReturn':
+-- 'StandardReturnHeader': 'result': 'positive' shall be set to 'notUsed'.
+
+-- The STOP negative return does not extend StopReturn; that is,
+-- 'StopReturn':
+-- 'StandardReturnHeader': 'result': 'negative': 'negExtension' shall be
+-- set to 'notUsed'.
+
+-- The STOP negative return makes use of one of the common diagnostics
+-- of 'StandardReturnHeader': 'result': 'negative': 'diagnostic':
+-- 'Diagnostic' (see 3.3.2.7 and F3.3 of reference [1]) except
+-- 'diagnosticExtension'.
+
+-- *****
+-- PROCESS-DATA Invocation
+-- The parent Sequence-Controlled Frame Data Processing PROCESS-DATA
+-- invocation is extended with the additional parameters from the
+-- DataProcProcDataInvocExt and SequContrDataProcProcDataInvocExt extension
+-- types. No further parameters are added by the Sequence-Controlled Frame
+-- Data Processing procedure; that is, 'ProcessDataInvocation':
+-- 'processDataInvocationExtension': 'dpProcDataInvovExt':
+-- 'DataProcProcDataInvocExt': 'dataProcProcDataInvocExtExtension':
+-- 'scdpProcDataInvocExt': 'SequContrDataProcProcDataInvocExt':
+-- 'sequContrDataProcDataInvocExtExtension' shall be set to 'notUsed'.
+
+-- PROCESS-DATA positive return
+-- The parent Sequence-Controlled Data Processing PROCESS-DATA
+-- positive return is extended with additional parameters from
+-- the SequContrDataProcProcDataPosReturnExt extension type.
+-- No further parameters are added by the Sequence-Controlled Frame
+-- Data Processing procedure; that is, 'ProcessDataReturn':
+-- 'StandardReturnHeader': 'result': 'positive':
+-- 'scdpProcDataPosReturnExt': 'SequContrDataProcProcDataPosReturnExt':
+-- 'sequContrDataProcProcDataPosReturnExtExtension' shall be set to
+-- 'notUsed'.
+
+-- PROCESS-DATA negative return parameters
+-- The parent Sequence-Controlled Data Processing PROCESS-DATA
+-- negative return is extended with additional parameters from the
+-- SequContrDataProcProcDataNegReturnExt extension type.
+-- No further parameters are added to the ProcessDataReturn by the
+-- Sequence-Controlled Frame Data Processing procedure; that is,
+-- 'ProcessDataReturn': 'StandardReturnHeader': 'result': 'negative':
+-- 'negExtension': 'scdpProcDataNegReturnExt':
+-- 'SequContrDataProcProcDataNegReturnExt':
+-- 'sequContrDataProcProcDataNegReturnExtExtension'shall be set to
+-- 'notUsed'.
+
+-- PROCESS-DATA negative return diagnostics
+-- The parent Sequence-Controlled Data Processing PROCESS-DATA
+-- negative return is extended with additional diagnostics from the
+-- SequContrDataProcProcDataDiagnosticExt extension type. Additional
+-- diagnostics are added to the ProcessDataReturn by the
+-- Sequence-Controlled Frame Data Processing procedure; that is, the
+-- PROCESS-DATA negative return makes use of:
+-- (a) one of the common diagnostics of 'StandardReturnHeader' : 'result':
+-- 'negative': 'diagnostic': 'Diagnostic' (see 3.3.2.7 and F3.3 of
+-- reference [1]) except 'diagnosticExtension';
+-- (b) one of the additional diagnostics defined by 'ProcessDataReturn':
+-- 'StandardReturnHeader': 'result': 'negative': 'diagnostic':
+-- 'Diagnostic': 'diagnosticExtension': 'scdpProcDataDiagExt':
+-- 'SequContrDataProcProcDataDiagnosticExt' (see F3.10 of reference [1])
+-- except 'sequContrDataProcProcDataDiagnosticExtExtension';
+-- (c) 'ProcessDataReturn': 'StandardReturnHeader': 'result': 'negative':
+-- 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'scdpProcDataDiagExt': 'SequContrDataProcProcDataDiagnosticExt':
+-- 'sequContrDataProcProcDataDiagnosticExtExtension':
+-- 'SequContrFrameDataProcProcDataDiagnosticExt' except
+-- 'scfdpProcDataDiagnosticExtExtension'.
+
+SequContrFrameDataProcProcDataDiagnosticExt    ::=          CHOICE
+   { invalidGvcid                                     [1]   AdditionalText
+   , frameTooShort                                    [2]   AdditionalText
+   , frameTooLong                                     [3]   AdditionalText
+   , scfdpProcDataDiagnosticExtExtension              [100] Embedded
+   }
+
+sequContrFrameDataProcProcDataDiagnosticExt
+               OBJECT IDENTIFIER ::=   {scfdpExtendedOpsParam    2}
+
+------
+-- NOTIFY invocation
+-- The parent Sequence-Controlled Data Processing NOTIFY invocation
+-- is extended with additional parameters from the DataProcNotifyInvocExt
+-- extension type. No further parameters are added by the Sequence-
+-- Controlled Frame Data Processing; that is, 'NotifyInvocation':
+-- 'notifyInvocationExtension': 'dpNotifyInvocExt':
+-- 'DataProcNotifyInvocExt': 'dataProcNotifyInvocExtExtension' shall be set
+-- to IotUsed'.
+-- The parent Sequence-Controlled Data Processing NOTIFY invocation
+-- extends the processing-status parameter through the
+-- SequContrDataProcStatus extension type. No further processing-status
+-- values are added by the Sequence-Controlled Frame Data Processing; that
+-- is,'NotifyInvocation': 'notifyInvocationExtension': 'dpNotifyInvocExt':
+-- 'DataProcNotifyInvocExt': 'dataUnitIdLastProcessed':
+-- 'dataUnitLastProcessed': 'dataProcessingStatus':
+-- 'dataProcessingStatusExtension': 'scdpNotifyProcStatusExt':
+-- 'SequContrDataProcStatus' must not be set to
+-- 'sequContrDataProcStatusExtension'.
+
+-- *****
+-- EXECUTE-DIRECTIVE invocation
+-- The Sequence-Controlled Frame Data Processing EXECUTE-DIRECTIVE
+-- invocation does not add any directive-identifiers to those already used
+-- by the parent Sequence-Controlled Data Processing EXECUTE-DIRECTIVE
+-- (reference [1], 4.8 and F3.10).
+
+-- The EXECUTE-DIRECTIVE invocation is not extended; that is,
+-- 'ExecuteDirectiveInvocation': 'execute DirectiveInvocationExtension'
+-- shall be set to 'notUsed'.
+
+-- EXECUTE-DIRECTIVE acknowledgement
+-- The EXECUTE-DIRECTIVE positive acknowledgement is not extended; that is,
+-- 'ExecuteDirectiveAcknowledge': 'StandardAcknowledgeHeader':
+-- 'StandardReturnHeader': 'result': 'positive' shall be set to 'notUsed'.
+-- The EXECUTE-DIRECTIVE negative acknowledgement is not extended; that is,
+-- 'ExecuteDirectiveAcknowledge': 'StandardAcknowledgeHeader':
+-- 'StandardReturnHeader': 'result': 'negative': 'negExtension' shall be
+-- set to 'notUsed'.
+
+-- The EXECUTE-DIRECTIVE negative acknowledgement makes use of: (a) one of
+-- the common diagnostics of 'StandardReturnHeader': 'result': 'negative':
+-- 'diagnostic': 'Diagnostic' (see 3.3.2.7 of reference
+-- [1]); or (b) one of
+-- the additional diagnostics defined by 'ExecuteDirectiveAcknowledge':
+-- 'StandardAcknowledgeHeader': 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'execDirAckDiagExt': 'ExecDirNegAckDiagnosticExt'. No further
+-- diagnostics are specified; that is, 'ExecuteDirectiveAcknowledge':
+-- 'StandardAcknowledgeHeader': 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'execDirAckDiagExt': 'ExecDirNegAckDiagnosticExt' must not be set to
+-- 'execDirNegAckDiagnosticExtExtension'.
+
+-- EXECUTE-DIRECTIVE return
+-- The EXECUTE-DIRECTIVE positive return is not extended; that is,
+-- 'ExecuteDirectiveReturn': 'StandardReturnHeader': 'result': 'positive'
+-- shall be set to 'notUsed'.
+
+-- The EXECUTE-DIRECTIVE negative return is not extended; that is,
+-- 'ExecuteDirectiveReturn': 'StandardReturnHeader': 'result': 'negative':
+-- 'negExtension' shall be set to 'notUsed'.
+
+-- The EXECUTE-DIRECTIVE negative return makes use of: (a) one of the
+-- common diagnostics of 'StandardReturnHeader': 'result': 'negative':
+-- 'diagnostic': 'Diagnostic' (see 3.3.2.7 and F3.3 of reference [1])
+-- except 'diagnosticExtension'; or (b) one of the additional diagnostics
+-- defined by 'ExecuteDirectiveReturn': 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'execDirNegReturnDiagnosticExt': 'ExecDirNegReturnDiagnosticExt'in F3.4
+-- of reference [1] except 'execDirNegReturnDiagnosticExtExtension'.
+
+END
+
+CCSDS-BUFFERED-FRAME-DATA-PROCESSING-PDUS
+{ iso(1) identified-organization(3) standards-producing-organization(112)
+ccsds(4) css(4) csts(1) services(2) forwardFrame(3)
+forwardFrameServiceModules(4) extensions(2)
+bufferedFrameDataProcessingPdus(2) version (1)
+}
+
+DEFINITIONS
+IMPLICIT TAGS
+::=   BEGIN
+
+EXPORTS   BufferedFrameDataProcessingPdu
+;
+
+IMPORTS   Extended
+,         IntUnsigned
+          FROM CCSDS-CSTS-COMMON-TYPES
+
+-- CCSDS-CSTS-COMMON-TYPES is defined in F3.3 of the
+-- CSTS SFW (reference [1]).
+
+          BufferedDataProcessingPdu
+          FROM CCSDS-CSTS-BUFFERED-DATA-PROCESSING-PDUS
+
+-- CCSDS-CSTS-BUFFERED-DATA-PROCESSING-PDUS is defined in F3.9
+-- of the CSTS SFW (reference [1]).
+
+          bfdpExtendedOpsParam
+,         bfdpEventsId
+          FROM CCSDS-FORWARD-FRAME-OBJECT-IDENTIFIERS
+
+;
+
+-- The BFDP procedure is derived from the CSTS
+-- SFW Buffered Data Processing procedure, which in turn is derived from
+-- the Data Processing procedure. Its PDU is cast as the type of the PDU
+-- defined in the
+-- BFDP procedure: BufferedDataProcessingPdu type
+-- defined in the CCSDS-CSTS-BUFFERED-DATA-PROCESSING-PDUS module (F3.9) of
+-- the CSTS SFW (reference [1]).
+
+BufferedFrameDataProcessingPdu ::=     BufferedDataProcessingPdu
+
+-- *****
+-- START Invocation
+-- The parent Buffered Data Processing procedure START invocation is
+-- extended with the buffFrameInputQueueSize,
+-- buffFrameMaximumForwardBufferSize, and buffFrameProcessingLatencyLimit
+-- parameters from the 'BuffFrameDataProcStartInvocExt extension type.
+-- This extension is defined by 'StartInvocation':
+-- 'startInvocationExtension': 'buffFrameDataProcStartInvocExt':
+-- 'BuffFrameDataProcStartInvocExt':
+-- 'StartInvocation': 'startInvocationExtension':
+-- 'buffFrameDataProcStartInvocExt ':
+-- 'BuffFrameDataProcStartInvocExt':
+-- 'buffFrameDataProcStartInvocExtExtension' shall be set to 'notUsed'.
+
+BuffFrameDataProcStartInvocExt   ::=      SEQUENCE
+{ buffFrameInputQueueSize           CHOICE
+   { unchanged       [0]      NULL
+   , modify          [1]      IntUnsigned
+   }
+, buffFrameMaximumForwardBufferSize    CHOICE
+   { unchanged       [0]      NULL
+   , modify          [1]      IntUnsigned
+   }
+, buffFrameProcessingLatencyLimit      CHOICE
+   { unchanged       [0]      NULL
+   , modify          [1]      IntUnsigned
+   }
+, buffFrameDataProcStartInvocExtExtension    Extended
+}
+
+buffFrameDataProcStartInvocExt
+               OBJECT IDENTIFIER ::=   {bfdpExtendedOpsParam 1}
+
+-- START return
+-- The START positive return does not extend StartReturn; that is,
+-- 'StartReturn': 'StandardReturnHeader': 'result': 'positive' shall be set
+-- to 'notUsed'.
+
+-- The START negative return does not extend StartReturn; that is,
+-- 'StartReturn': 'StandardReturnHeader': 'result': 'negative':
+-- 'negExtension' shall be set to 'notUsed'.
+
+-- The START negative return makes use of: (a) one of the common
+-- diagnostics of 'StandardReturnHeader': 'result': 'negative':
+-- 'diagnostic': 'Diagnostic' (see 3.3.2.7 and F3.3 of reference [1])
+-- except 'diagnosticExtension'; or (b) one of the additional values
+-- specified by 'StartReturn': 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+--'startDiagnosticExt': 'StartDiagnosticExt' in F3.4 of reference [1]
+-- except 'startDiagnosticExtExtension'.
+
+-- *****
+-- STOP Invocation
+-- The STOP invocation is not extended; that is, 'StopInvocation':
+-- 'stopInvocationExtension' shall be set to 'notUsed'.
+
+-- STOP return
+-- The STOP positive return does not extend StopReturn; that is,
+-- 'StopReturn':'StandardReturnHeader': 'result': 'positive' shall be set
+-- to 'notUsed'.
+
+-- The STOP negative return does not extend StopReturn; that is,
+-- 'StopReturn':'StandardReturnHeader': 'result': 'negative':
+-- 'negExtension' shall be set to 'notUsed'.
+
+-- The STOP negative return makes use of one of the common diagnostics
+-- of 'StandardReturnHeader': 'result': 'negative': 'diagnostic':
+-- 'Diagnostic' (see 3.3.2.7 and F3.3 of reference [1]) except
+-- 'diagnosticExtension'.
+
+-- *****
+-- PROCESS-DATA Invocation
+-- The parent Buffered Data Processing procedure PROCESS-DATA invocation is
+-- extended with the additional parameter from the DataProcProcDataInvocExt
+-- extension type. No further parameters are added by the Buffered Frame
+-- Data Processing procedure; that is, 'ProcessDataInvocation':
+-- 'processDataInvocationExtension': 'dpProcDataInvocExt':
+-- 'DataProcProcDataInvocExt': 'dataProcProcDataInvocExtExtension' shall be
+-- set to 'notUsed'.
+
+pBFDPdataUnitId OBJECT IDENTIFIER ::= { bfdpEventsId    1}
+
+------
+-- NOTIFY invocation
+-- The parent Buffered Data Processing NOTIFY invocation is extended with
+-- an additional parameter from the DataProcNotifyInvocExt extension type.
+-- No further parameters are added by the BFDP;
+-- that is, 'NotifyInvocation': 'notifyInvocationExtension':
+-- 'dpNotifyInvocExt': 'DataProcNotifyInvocExt':
+-- 'dataProcNotifyInvocExtExtension' shall be set to 'notUsed'.
+
+-- The parent Buffered Data Processing NOTIFY invocation does not extend
+-- the data-processing-status parameter, and no further
+-- data-processing-status values are added by the Buffered Frame Data
+-- Processing procedure; that is, 'NotifyInvocation':
+-- 'notifyInvocationExtension': 'dpNotifyInvocExt':
+-- 'DataProcNotifyInvocExt': 'dataUnitIdLastProcessed':
+-- 'dataUnitLastProcessed': 'dataProcessingStatus' must not be set to
+-- 'dataProcStatusExtension'.
+
+-- NOTIFY event-name extension
+-- This procedure defines the additional eventName values 'invalid GVCID',
+-- 'frame length too short', and 'frame length too long'. The associated
+-- Published Identifiers are pBFDPinvalidGvcid, pBFPDframeTooShort, and
+-- pBFDPframeTooLong, respectively, as defined in annex F.
+
+-- *****
+
+END
+
+CCSDS-MASTER-THROW-EVENT-PDUS
+{ iso(1) identified-organization(3) standards-producing-organization(112)
+ccsds(4) css(4) csts(1) services(2) forwardFrame(3)
+forwardFrameServiceModules(4) extensions(2) masterThrowEventPdus(3) version
+(1)
+}
+
+DEFINITIONS
+IMPLICIT TAGS
+::=   BEGIN
+
+EXPORTS   MasterThrowEventPdu
+;
+
+IMPORTS   AdditionalText
+,         Embedded
+,         Extended
+          FROM CCSDS-CSTS-COMMON-TYPES
+
+-- CCSDS-CSTS-COMMON-TYPES is defined in F3.3 of the
+-- CSTS SFW (reference [1]).
+
+          ThrowEventPdu
+          FROM CCSDS-CSTS-THROW-EVENT-PDUS
+
+-- FROM CCSDS-CSTS-THROW-EVENT-PDUS is defined in F3.14 of the
+-- CSTS SFW (reference [1]).
+
+          masterThrowEventExtendedOpsParam
+          FROM CCSDS-FORWARD-FRAME-OBJECT-IDENTIFIERS
+;
+
+-- The Master Throw Event procedure is derived from the CSTS SFW Throw
+-- Event procedure. Its PDU is cast as the type of the PDU defined in the
+-- Throw Event procedure: ThrowEventPdu type is defined in the
+-- CCSDS-CSTS-THROW-EVENT-PDUS module (F3.14) of the CSTS Specification
+-- Framework (reference [1]).
+
+MasterThrowEventPdu ::= ThrowEventPdu
+
+-- *****
+-- EXECUTE-DIRECTIVE invocation
+-- The EXECUTE-DIRECTIVE invocation is not extended; that is,
+-- 'ExecuteDirectiveInvocation': 'executeDirectiveInvocationExtension'
+-- shall be set to 'notUsed'.
+
+-- EXECUTE-DIRECTIVE acknowledgement
+-- The EXECUTE-DIRECTIVE positive acknowledgement is not extended, i.e.,
+-- 'ExecuteDirectiveAcknowledge': 'StandardAcknowledgeHeader':
+-- 'StandardReturnHeader': 'result': 'positive' shall be set to 'notUsed'.
+
+-- The EXECUTE-DIRECTIVE negative acknowledgement is not extended, i.e.,
+-- 'ExecuteDirectiveAcknowledge': 'StandardAcknowledgeHeader':
+-- 'StandardReturnHeader': 'result': 'negative': 'negExtension' shall be
+-- set to 'notUsed'.
+
+-- The EXECUTE-DIRECTIVE negative acknowledgement diagnostics are extended
+-- by the addition of the masterThroweEventDisabled diagnostic. The
+-- EXECUTE-DIRECTIVE negative acknowledgement makes use of:
+-- (a) one of the common diagnostics of 'StandardReturnHeader': 'result':
+-- 'negative':'diagnostic': 'Diagnostic' (see 3.3.2.7 of reference [1]); or
+-- (b) one of the additional diagnostics defined by
+-- 'ExecuteDirectiveAcknowledge': 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'execDirAckAckDiagExt':'ExecDirNegAckDiagnosticExt' (see F3.4 of
+-- reference [1]); or
+-- (c) one of the additional diagnostics defined by
+-- 'ExecuteDirectiveAcknowledge': 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'execDirAckAckDiagExt':'ExecDirNegAckDiagnosticExt':
+-- 'execDirNegAckDiagnosticExtExtension': 'masterTeExecDirDiagExt':
+-- 'MasterTeExecDirNegAckDiagnosticExt'.
+-- No further diagnostics are specified, i.e.,
+-- 'ExecuteDirectiveAcknowledge': 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'execDirAckAckDiagExt': 'ExecDirNegAckDiagnosticExt':
+-- 'execDirNegAckDiagnosticExtExtension': 'masterTeExecDirDiagExt':
+-- 'MasterTeExecDirNegAckDiagnosticExt' must not be set to
+-- 'masterTeExecDirNegAckDiagnosticExtExtension'.
+
+MasterTeExecDirNegAckDiagnosticExt ::= CHOICE
+   { masterThrowEventDisabled                         [0]   AdditionalText
+   , masterTeExecDirNegAckDiagnosticExtExtension      [100] Embedded
+   }
+masterTeExecDirDiagExt OBJECT IDENTIFIER ::=
+                              { masterThrowEventExtendedOpsParam 1}
+
+-- EXECUTE-DIRECTIVE return
+-- The EXECUTE-DIRECTIVE positive return is not extended, i.e.,
+-- 'ExecuteDirectiveReturn': 'StandardReturnHeader': 'result': 'positive'
+-- shall be set to 'notUsed'.
+
+-- The EXECUTE-DIRECTIVE negative return is not extended, i.e.,
+-- 'ExecuteDirectiveReturn': 'StandardReturnHeader': 'result': 'negative':
+-- 'negExtension' shall be set to 'notUsed'.
+
+-- The EXECUTE-DIRECTIVE negative return makes use of:
+-- (a) one of the common diagnostics of 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic' (see (3.3.2.7 and F3.3 of
+-- reference [1])) except 'diagnosticExtension'; or
+-- (b) one of the additional diagnostics defined by
+-- 'ExecuteDirectiveReturn': 'StandardReturnHeader': 'result':
+-- 'negative': 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'execDirNegReturnDiagnosticExt': 'ExecDirNegReturnDiagnosticExt' in F3.4
+-- of reference [1] except 'execDirNegReturnDiagnosticExtExtension'; or
+-- (c) one of the additional diagnostics defined by
+-- 'ExecuteDirectiveReturn': 'StandardReturnHeader': 'result': 'negative':
+-- 'diagnostic': 'Diagnostic': 'diagnosticExtension':
+-- 'execDirNegReturnDiagnosticExt': 'ExecDirNegReturnDiagnosticExt':
+-- 'execDirNegReturnDiagnosticExtExtension': 'teExecDirDiagExt':
+-- 'TeExecDirNegReturnDiagnosticExt' in F3.14 of reference [1] except
+-- 'teExecDirNegReturnDiagnosticExtExtension'.
+-- *****
+
+END
+
+CCSDS-FORWARD-FRAME-SERVICE-PROCEDURE-PARAMETERS-EVENTS-DIRECTIVES
+{ iso(1) identified-organization(3) standards-producing-organization(112)
+ccsds(4) css(4) csts(1) services(2) forwardFrameService(3) modules (4)
+procedureParamEventDirective(3) version (1)
+}
+
+DEFINITIONS
+IMPLICIT TAGS
+::=   BEGIN
+
+EXPORTS   PFDPauthorizedGvcidType
+,         PFDPgvcidBitMaskType
+,         PFDPmaxFrameLenType
+,         PFDPminFrameLenType
+,         PFDPnumberDataUnitsProcessedType
+,         PFDPnumberDataUnitsRcvdType
+,         PFDPnumberDataUnitsToProcessingType
+,         PBFDPauthorizedGvcidType
+,         PBFDPgvcidBitMaskType
+,         PBFDPmaxFrameLenType
+,         PBFDPminFrameLenType
+,         PBFDPnumberDataUnitsProcessedType
+,         PBFDPnumberDataUnitsRcvdType
+,         PBFDPnumberDataUnitsToProcessingType
+,         PSCFDPauthorizedGvcidType
+,         PSCFDPgvcidBitMaskType
+,         PSCFDPmaxFrameLenType
+,         PSCFDPminFrameLenType
+,         PSCFDPnumberDataUnitsProcessedType
+,         PSCFDPnumberDataUnitsRcvdType
+,         PSCFDPnumberDataUnitsToProcessingType
+,         PMTEenableThrowEventType
+;
+
+IMPORTS   bfdpDirectivesId
+,         bfdpEventsId
+,         bfdpExtendedOpsParam
+,         bfdpExtendedProcParam
+,         masterThrowEventDirectivesId
+,         masterThrowEventEventsId
+,         masterThrowEventExtendedOpsParam
+,         masterThrowEventExtendedProcParam
+,         scfdpDirectivesId
+,         scfdpEventsId
+,         scfdpExtendedOpsParam
+,         scfdpExtendedProcParam
+          FROM CCSDS-FORWARD-FRAME-OBJECT-IDENTIFIERS
+
+          BufferSize
+,         IntPos
+,         IntUnsigned
+          FROM CCSDS-CSTS-COMMON-TYPES
+;
+
+-- CCSDS-CSTS-COMMON-TYPES is defined in F3.3 of the
+-- CSTS Specification Framework (reference [1]).
+
+-- ============================================================
+-- Data types common to both Forward Frame Prime Procedure types
+PFDPauthorizedGvcidType             ::=   OCTET STRING (SIZE (4))
+PFDPgvcidBitMaskType                ::=   OCTET STRING (SIZE (4))
+PFDPmaxFrameLenType                 ::=   IntPos
+PFDPminFrameLenType                 ::=   IntPos
+PFDPnumberDataUnitsRcvdType            ::=   IntUnsigned
+PFDPnumberDataUnitsToProcessingType ::=   IntUnsigned
+PFDPnumberDataUnitsProcessedType    ::=   IntUnsigned
+
+-- SEQUENCE-CONTROLLED FRAME DATA PROCESSING derivations of the common data
+-- types
+
+pSCFDPauthorizedGvcid               OBJECT IDENTIFIER
+                                    ::= {scfdpExtendedProcParam 1}
+PSCFDPauthorizedGvcidType              ::=   PFDPauthorizedGvcidType
+
+pSCFDPgvcidBitMask                  OBJECT IDENTIFIER
+                                    ::= {scfdpExtendedProcParam 2}
+PSCFDPgvcidBitMaskType                 ::=   PFDPgvcidBitMaskType
+
+pSCFDPmaxFrameLen                   OBJECT IDENTIFIER
+                                    ::= {scfdpExtendedProcParam 3}
+PSCFDPmaxFrameLenType                  ::=   PFDPmaxFrameLenType
+
+pSCFDPminFrameLen                   OBJECT IDENTIFIER
+                                    ::= {scfdpExtendedProcParam 4}
+PSCFDPminFrameLenType                  ::=   PFDPminFrameLenType
+
+pSCFDPnumberDataUnitsRcvd           OBJECT IDENTIFIER
+                                    ::= {scfdpExtendedProcParam 5}
+PSCFDPnumberDataUnitsRcvdType ::= PFDPnumberDataUnitsRcvdType
+
+pSCFDPnumberDataUnitsToProcessing   OBJECT IDENTIFIER
+                                    ::= {scfdpExtendedProcParam 6}
+PSCFDPnumberDataUnitsToProcessingType ::=
+                           PFDPnumberDataUnitsToProcessingType
+
+pSCFDPnumberDataUnitsProcessed      OBJECT IDENTIFIER
+                                    ::= {scfdpExtendedProcParam 7}
+PSCFDPnumberDataUnitsProcessedType     ::=
+                              PFDPnumberDataUnitsProcessedType
+
+-- BUFFERED FRAME DATA PROCESSING derivations of the common data types
+
+pBFDPauthorizedGvcid               OBJECT IDENTIFIER
+                                      ::= {bfdpExtendedProcParam 1}
+PBFDPauthorizedGvcidType                 ::=   PFDPauthorizedGvcidType
+
+pBFDPgvcidBitMask                  OBJECT IDENTIFIER
+                                      ::= {bfdpExtendedProcParam 2}
+PBFDPgvcidBitMaskType                    ::=   PFDPgvcidBitMaskType
+
+pBFDPmaxFrameLen                   OBJECT IDENTIFIER
+                                      ::= {bfdpExtendedProcParam 3}
+PBFDPmaxFrameLenType                  ::=   PFDPmaxFrameLenType
+pBFDPminFrameLen                   OBJECT IDENTIFIER
+                                      ::= {bfdpExtendedProcParam 4}
+PBFDPminFrameLenType                  ::=   PFDPminFrameLenType
+
+pBFDPnumberDataUnitsRcvd              OBJECT IDENTIFIER
+                                      ::= {bfdpExtendedProcParam 5}
+PBFDPnumberDataUnitsRcvdType    ::= PFDPnumberDataUnitsRcvdType
+
+pBFDPnumberDataUnitsToProcessing OBJECT IDENTIFIER
+                                    ::= {bfdpExtendedProcParam 6}
+PBFDPnumberDataUnitsToProcessingType   ::=
+                           PFDPnumberDataUnitsToProcessingType
+
+pBFDPnumberDataUnitsProcessed    OBJECT IDENTIFIER
+                                    ::= {bfdpExtendedProcParam 7}
+PBFDPnumberDataUnitsProcessedType      ::=
+                              PFDPnumberDataUnitsProcessedType
+
+pBFDPframeTooLong          OBJECT IDENTIFIER     ::= {bfdpEventsId 1}
+pBFDPframeTooShort         OBJECT IDENTIFIER     ::= {bfdpEventsId 2}
+pBFDPinvalidGvcid          OBJECT IDENTIFIER     ::= {bfdpEventsId 3}
+
+-- MASTER THROW EVENT
+
+pMTEenableThrowEvent       OBJECT IDENTIFIER ::=
+                                 {masterThrowEventExtendedProcParam 1}
+
+PMTEenableThrowEventType   ::=      ENUMERATED
+{ enabled               (0)
+, disabled              (1)
+}
+
+END

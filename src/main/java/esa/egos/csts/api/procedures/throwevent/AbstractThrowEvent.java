@@ -123,7 +123,9 @@ public abstract class AbstractThrowEvent extends AbstractStatefulProcedure imple
 	public CstsResult informOperationReturn(IConfirmedOperation confOperation) {
 		if (confOperation.getType() == OperationType.EXECUTE_DIRECTIVE) {
 			IExecuteDirective executeDirective = (IExecuteDirective) confOperation;
-			if (executeDirective.getExecDirReturnDiagnostic() != null) {
+			// C20: only an extended diagnostic carries an extension to decode
+			if (executeDirective.getExecDirReturnDiagnostic() != null
+					&& executeDirective.getExecDirReturnDiagnostic().isExtended()) {
 				decodeExecDirNegReturnDiagnosticExt(executeDirective.getExecDirReturnDiagnostic().getDiagnosticExtension());
 			}
 		}
