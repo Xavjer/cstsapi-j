@@ -38,6 +38,9 @@ Contributor: Xavjer (https://github.com/Xavjer)
   concurrent list, the counters are atomic. `DeliveryWhileSendingTest` holds the monitor as a
   sending thread does: the receiving thread kept the association after a PEER-ABORT and the
   deliveries did not arrive before, both pass now.
+- The reports of the API (alarms and information, for example on the OID configuration or a
+  failed socket) went to standard output; they go to the API's logger `CSTS_LOG.CSTS_API_LOGGER`
+  now, alarms as WARNING, the rest as INFO, so the application decides where they end up.
 - A simpler user side, package `esa.csts.client`, in the manner of `esa.sle.client` of the SLE
   API: the configuration in code (`CstsConfig`, written to a temporary file for the API and
   removed once read), `CstsUser` for the API, `MonitoredDataUser` (cyclic reports, queries,

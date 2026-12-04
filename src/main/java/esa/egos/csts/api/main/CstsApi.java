@@ -7,9 +7,11 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.logging.Level;
 import java.util.Map;
 import java.util.Map.Entry;
 
+import esa.egos.csts.api.util.CSTS_LOG;
 import esa.egos.csts.api.diagnostics.BindDiagnostic;
 import esa.egos.csts.api.diagnostics.PeerAbortDiagnostics;
 import esa.egos.csts.api.enumerations.AppRole;
@@ -119,17 +121,18 @@ public abstract class CstsApi implements IApi, ILocator {
 			throw new ApiException("File not found: " + configFile);
 		}
 		
+		// the reports go to the API's logger, which the application configures, not to standard output
 		this.reporter = new IReporter() {
 
 			@Override
 			public void notifyApplication(IServiceInstanceIdentifier sii, CstsLogMessageType type, String message) {
-				System.out.println("[" + type.name() + "] " + message);
+				CSTS_LOG.CSTS_API_LOGGER.log(type == CstsLogMessageType.ALARM ? Level.WARNING : Level.INFO, message);
 			}
 
 			@Override
 			public void logRecord(IServiceInstanceIdentifier sii, ProcedureInstanceIdentifier procedureIdentifier, Component component, AlarmLevel alarm, CstsLogMessageType type,
 					String message) {
-				System.out.println("[" + type.name() + "] " + message);
+				CSTS_LOG.CSTS_API_LOGGER.log(type == CstsLogMessageType.ALARM ? Level.WARNING : Level.INFO, message);
 			}
 		};
 
